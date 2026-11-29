@@ -4,9 +4,9 @@
  * The rules mirror the API exactly, so the dashboard never offers a page whose
  * requests would be refused:
  * - Meus Eventos: any organization role, and a Superadmin inside an organization.
- * - Denúncias, Imagens em Revisão, Usuários Banidos, Tags Sugeridas: Moderator and above.
+ * - Denúncias, Eventos em Revisão, Imagens em Revisão, Usuários Banidos, Tags Sugeridas: Moderator and above.
  * - Auditoria, Usuários, Dispositivos, Configurações: Admin and above (issue #7).
- * - Organizações, Dispositivos Órfãos, Tags Globais, Links Globais, Imagens
+ * - Organizações, Todos os Usuários, Dispositivos Órfãos, Tags Globais, Links Globais, Imagens
  *   Escalonadas, Política de Triagem: Superadmin in the global context only.
  *
  * A Superadmin can do everything an Admin can in any organization (spec story
@@ -22,6 +22,7 @@ import type { UserRole } from "@/lib/api/schemas";
 export type DashboardSection =
   | "events"
   | "reports"
+  | "event-reviews"
   | "images"
   | "bans"
   | "tags"
@@ -30,6 +31,7 @@ export type DashboardSection =
   | "devices"
   | "settings"
   | "global-orgs"
+  | "global-users"
   | "global-devices"
   | "global-tags"
   | "global-links"
@@ -58,6 +60,7 @@ type SectionDefinition = DashboardSectionInfo & { requires: SectionRequirement }
 const SECTIONS: Record<DashboardSection, SectionDefinition> = {
   "events": { id: "events", label: "Meus Eventos", href: "/dashboard/events", requires: "Member" },
   "reports": { id: "reports", label: "Denúncias", href: "/dashboard/reports", requires: "Moderator" },
+  "event-reviews": { id: "event-reviews", label: "Eventos em Revisão", href: "/dashboard/event-reviews", requires: "Moderator" },
   "images": { id: "images", label: "Imagens em Revisão", href: "/dashboard/images", requires: "Moderator" },
   "bans": { id: "bans", label: "Usuários Banidos", href: "/dashboard/bans", requires: "Moderator" },
   "tags": { id: "tags", label: "Tags Sugeridas", href: "/dashboard/tags", requires: "Moderator" },
@@ -66,6 +69,7 @@ const SECTIONS: Record<DashboardSection, SectionDefinition> = {
   "devices": { id: "devices", label: "Dispositivos", href: "/dashboard/devices", requires: "Admin" },
   "settings": { id: "settings", label: "Configurações", href: "/dashboard/settings", requires: "Admin" },
   "global-orgs": { id: "global-orgs", label: "Organizações", href: "/dashboard/global/orgs", requires: "global" },
+  "global-users": { id: "global-users", label: "Todos os Usuários", href: "/dashboard/global/users", requires: "global" },
   "global-devices": { id: "global-devices", label: "Dispositivos Órfãos", href: "/dashboard/global/devices", requires: "global" },
   "global-tags": { id: "global-tags", label: "Tags Globais", href: "/dashboard/global/tags", requires: "global" },
   "global-links": { id: "global-links", label: "Links Globais", href: "/dashboard/global/links", requires: "global" },

@@ -14,6 +14,10 @@ const EVENT: EventDetail = {
   coordinates: null,
   banner: null,
   isHidden: false,
+  reviewState: "approved",
+  author: { firstName: "Ana", lastName: "Lima", email: "ana.lima@example.org" },
+  createdAt: "2026-10-01T13:25:00.000Z",
+  updatedAt: null,
   schedule: [
     { date: "2026-10-15", startTime: "08:00", endTime: "12:00" },
     { date: "2026-10-16" },
@@ -197,5 +201,21 @@ export const NoticeAndUnknownLabel: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("status")).toHaveTextContent("Link do evento copiado");
     await expect(canvas.getByRole("link", { name: /https:\/\/example.org\/x/ })).toBeInTheDocument();
+  },
+};
+
+/** The author, email and publication date sit in the summary card. */
+export const Author: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Publicado por Ana Lima")).toBeInTheDocument();
+    await expect(canvas.getByText(/ana\.lima@example\.org · em 01\/10\/2026 às 10:25/)).toBeInTheDocument();
+  },
+};
+
+/** The creator's own event waiting in Event Review. */
+export const InReview: Story = {
+  args: { isCreator: true, event: { ...EVENT, reviewState: "in_review" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Em revisão: a análise automática/)).toBeInTheDocument();
   },
 };

@@ -10,6 +10,11 @@
  * had no user activation yet); the `close` event then reopens the panel and
  * asks the parent via `onClose`, so the parent stays in charge.
  *
+ * Panels holding a form the person is filling in pass `dismissible={false}`:
+ * then a click outside the panel or Escape does nothing, so a stray click
+ * never throws away what was typed. The close button (and the form's own
+ * "Cancelar") still close it.
+ *
  * @module
  */
 
@@ -23,6 +28,11 @@ export type DrawerProps = {
   isOpen: boolean;
   /** Called on Escape, the close button or a click on the backdrop. Ignore it to keep the panel open (e.g. while saving). */
   onClose: () => void;
+  /**
+   * `false` keeps the panel open on a click outside it and on Escape (only the close
+   * button calls `onClose`). For forms, so a stray click doesn't lose what was typed.
+   */
+  dismissible?: boolean;
   /** Heading of the panel; also its accessible name. */
   title: string;
   children: ReactNode;
@@ -39,7 +49,7 @@ const WIDTHS = {
 } as const;
 
 /** A modal side panel with a title and a close button. */
-export function Drawer({ isOpen, onClose, title, children, width = "md", placement = "side" }: DrawerProps) {
+export function Drawer({ isOpen, onClose, title, children, width = "md", placement = "side", dismissible = true }: DrawerProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -54,14 +64,14 @@ export function Drawer({ isOpen, onClose, title, children, width = "md", placeme
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (dismissible) onClose(); }}
       onClose={() => {
         // A `close` event is dispatched asynchronously: if the panel was reopened meanwhile, it is stale.
         if (!isOpen || ref.current?.open) return;
         ref.current?.showModal();
-        onClose();
+        if (dismissible) onClose();
       }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      onClick={(event) => { if (dismissible && event.target === event.currentTarget) onClose(); }}
       className={`glass-strong text-foreground p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm ${
         placement === "bottom"
           ? "mx-0 mb-0 mt-auto w-full max-w-full max-h-[88dvh] rounded-t-3xl"

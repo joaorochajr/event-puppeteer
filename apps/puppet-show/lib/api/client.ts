@@ -18,7 +18,7 @@ import { Err, Ok, type Result } from "@/lib/result";
 import { GetToken } from "./session";
 import {
   ApiErrorBodySchema, AuditEntrySchema, CommandSchema, IssuedCommandSchema, WakeupOutcomeSchema, DeviceLogSchema, DeviceSchema, DeviceStatusSchema,
-  DeviceTelemetryResponseSchema, EventSchema, EventWithVotesSchema, FeedEventSchema, ImageDecisionSchema, ImageReviewItemSchema,
+  DeviceTelemetryResponseSchema, EventReviewItemSchema, EventSchema, EventWithVotesSchema, UserAccountSchema, FeedEventSchema, ImageDecisionSchema, ImageReviewItemSchema,
   ImageViewSchema, LinkLabelSchema, LoginResponseSchema, OrganizationSchema, RegisterResponseSchema, ReportSchema, ReportStatusSchema,
   ScreeningPolicyResponseSchema, ScreeningPolicySchema, SuccessSchema, TagSchema, UpdateUploadGrantSchema, UserSchema, VoteResponseSchema, VoteStatusSchema,
   type CreateCommandInput, type CreateEventInput, type OrgRole, type OrganizationInput, type ReportReason, type ScreeningPolicy,
@@ -83,6 +83,7 @@ const CODE_MESSAGES: Partial<Record<string, string>> = {
   IMAGE_STORAGE_FAILED: "Não foi possível guardar a imagem agora. Tente de novo em instantes.",
   IMAGE_ALREADY_DECIDED: "Essa imagem já foi analisada por outra pessoa.",
   IMAGE_NO_LONGER_CURRENT: "Quem enviou essa imagem já a substituiu ou removeu: ela não será exibida.",
+  EVENT_ALREADY_DECIDED: "Esse evento já foi analisado por outra pessoa.",
   SCREENING_POLICY_INVALID: "Cada limite deve ficar entre 0% e 100%, e o limite de revisão não pode passar o de recusa.",
 };
 
@@ -218,6 +219,12 @@ export const api = {
       Request(EventWithVotesSchema, "GET", `/organizations/${seg(orgId)}/events/${seg(eventId)}`),
     create: (orgId: string, body: CreateEventInput) =>
       Request(EventSchema, "POST", `/organizations/${seg(orgId)}/events`, body),
+    /**
+     * Creator or Superadmin. Replaces the whole content (the banner is changed apart). The
+     * new text goes through the AI review again, so the answer may come `in_review`.
+     */
+    update: (orgId: string, eventId: string, body: CreateEventInput) =>
+      Request(EventSchema, "PATCH", `/organizations/${seg(orgId)}/events/${seg(eventId)}`, body),
     /** Soft delete; creator or Superadmin. */
     delete: (orgId: string, eventId: string) =>
       Request(SuccessSchema, "DELETE", `/organizations/${seg(orgId)}/events/${seg(eventId)}`),
@@ -254,6 +261,9 @@ export const api = {
      */
     promoteToSuperadmin: (orgId: string, userId: string) =>
       Request(UserSchema, "PATCH", `/organizations/${seg(orgId)}/users/${seg(userId)}/role`, { role: "Superadmin" }),
+    /** Superadmin only: every account of the system; `withoutOrganization` keeps Superadmins and removed accounts. */
+    listAll: (withoutOrganization = false) =>
+      Request(UserAccountSchema.array(), "GET", `/users${withoutOrganization ? "?filter=without_organization" : ""}`),
     /** Admin+. Deactivates the account: it can't log in anymore and its events leave the feed. */
     remove: (orgId: string, userId: string) =>
       Request(SuccessSchema, "DELETE", `/organizations/${seg(orgId)}/users/${seg(userId)}`),
@@ -267,6 +277,15 @@ export const api = {
     /** Moderator+. */
     liftShadowBan: (orgId: string, userId: string) =>
       Request(UserSchema, "DELETE", `/organizations/${seg(orgId)}/shadow-bans/${seg(userId)}`),
+    /** Moderator+: events waiting in Event Review (never the caller's own). */
+    eventReviews: (orgId: string) =>
+      Request(EventReviewItemSchema.array(), "GET", `/organizations/${seg(orgId)}/event-reviews`),
+    /** Moderator+, never the creator. 409 when someone else already decided it. */
+    approveEvent: (orgId: string, eventId: string) =>
+      Request(EventSchema, "POST", `/organizations/${seg(orgId)}/events/${seg(eventId)}/approve`),
+    /** Moderator+, never the creator. 409 when someone else already decided it. */
+    rejectEvent: (orgId: string, eventId: string) =>
+      Request(EventSchema, "POST", `/organizations/${seg(orgId)}/events/${seg(eventId)}/reject`),
     /** Admin+. */
     listAudit: (orgId: string) => Request(AuditEntrySchema.array(), "GET", `/organizations/${seg(orgId)}/audit`),
   },

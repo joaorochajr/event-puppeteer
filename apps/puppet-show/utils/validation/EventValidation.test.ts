@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "vitest";
 import {
-  ErrorsOfStep, HasEventErrors, IsHttpUrl, StepOfField, ToCreateEventInput, ValidateBasics,
+  ErrorsOfStep, FromEvent, HasEventErrors, IsHttpUrl, StepOfField, ToCreateEventInput, ValidateBasics,
   ValidateCoordinates, ValidateEvent, ValidateLinks, ValidateNewTag, ValidateSchedule,
   type DayEntryForm, type EventFormData,
 } from "./EventValidation";
@@ -210,5 +210,30 @@ describe("ToCreateEventInput", () => {
       tags: [{ tagId: "t1", isFreeForm: false }, { tagId: "t2", isFreeForm: true }],
       links: [{ labelId: "l1", url: "https://example.org/inscricao" }],
     });
+  });
+});
+
+describe("Editing an event", () => {
+  test("FromEvent fills the editor with the event, sorted days and catalog tags; no new banner", () => {
+    const data = FromEvent({
+      id: "e1", title: "Feira", description: "Descrição da feira", location: "Pavilhão",
+      latitude: -12.2, creatorId: "u1", organizationId: "o1", isHidden: false, isDeleted: false,
+      createdAt: "2026-10-01T00:00:00Z", reviewState: "approved",
+      schedule: [{ eventId: "e1", date: "2026-10-12", startTime: "14:00" }, { eventId: "e1", date: "2026-10-10" }],
+      tags: [{ eventId: "e1", tagId: "t1", isFreeForm: false }],
+      links: [{ eventId: "e1", labelId: "l1", url: "https://example.org" }],
+    }, [{ id: "t1", name: "Tecnologia", isSystemDefined: true }]);
+    expect(data.latitude).toBe("-12.2");
+    expect(data.longitude).toBe("");
+    expect(data.days.map((day) => [day.date, day.startTime, day.endTime])).toEqual([["2026-10-10", "", ""], ["2026-10-12", "14:00", ""]]);
+    expect(data.tags).toEqual([{ id: "t1", name: "Tecnologia", isSystemDefined: true }]);
+    expect(data.links[0]).toMatchObject({ labelId: "l1", url: "https://example.org" });
+    expect(data.banner).toBeNull();
+  });
+
+  test("an edited event may keep its own past dates, but not add new ones", () => {
+    const days = [{ key: "a", date: "2026-10-01", startTime: "", endTime: "" }];
+    expect(ValidateSchedule(days, "2026-10-08")).toHaveProperty(["days.0.date"]);
+    expect(ValidateSchedule(days, "2026-10-08", new Set(["2026-10-01"]))).toEqual({});
   });
 });

@@ -22,6 +22,7 @@ function Make(dates: string[], isHidden = false): Event {
     isHidden,
     isDeleted: false,
     createdAt: "2026-10-01T00:00:00.000Z",
+    reviewState: "approved",
     schedule: dates.map((date) => ({ eventId: "e1", date, startTime: "09:00" })),
     tags: [],
     links: [],
@@ -55,5 +56,18 @@ describe("ToOwnEvent", () => {
       { date: "2026-10-10", startTime: "09:00", endTime: undefined },
       { date: "2026-10-12", startTime: "09:00", endTime: undefined },
     ]);
+  });
+});
+
+describe("ToOwnEvent and the moderation", () => {
+  test("an event waiting in Event Review says so; a rejected one too, before anything else", () => {
+    expect(ToOwnEvent({ ...Make(["2026-10-10"]), reviewState: "in_review" }, TODAY).status).toBe("review");
+    expect(ToOwnEvent({ ...Make(["2026-10-10"], true), reviewState: "rejected" }, TODAY).status).toBe("rejected");
+  });
+
+  test("with the current instant, an event is past right after its end time", () => {
+    const event: Event = { ...Make([]), schedule: [{ eventId: "e1", date: TODAY, startTime: "14:00", endTime: "16:00" }] };
+    expect(ToOwnEvent(event, TODAY, Date.parse("2026-10-08T18:59:00Z")).status).toBe("active");
+    expect(ToOwnEvent(event, TODAY, Date.parse("2026-10-08T19:00:00Z")).status).toBe("past");
   });
 });

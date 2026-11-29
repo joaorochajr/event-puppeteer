@@ -33,6 +33,7 @@ Validated at startup by `src/env.ts`: the server refuses to start when a require
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | in production | Transactional email through Brevo. Outside production, without a key, emails are printed to the console. `EMAIL_FROM` is required together with the key. |
 | `SIGHTENGINE_API_USER`, `SIGHTENGINE_API_SECRET`, `OPENAI_API_KEY` | yes | Image Screening (ADR 0003). |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | yes | Image storage. |
+| `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` | key yes; model no (`deepseek-flash`) | AI review of Events (text, links and banner). See [Revisão de eventos por IA](../../README.md#revisão-de-eventos-por-ia-deepseek). The model must accept images. |
 | `BLOB_READ_WRITE_TOKEN` | yes | Private Vercel Blob store for Puppet update binaries. |
 | `PORT`, `NODE_ENV` | no (`3000`, `development`) | Local server. |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | only for the seed | Read by `db:seed:superadmin`, never by the server. |
@@ -109,8 +110,9 @@ flowchart LR
 |---|---|
 | Health | `GET /health` |
 | Auth | `/auth/*`: register, login, `me`, email verification, password reset |
-| Organizations | `/organizations`, `/organizations/:id`, `/:id/feed`, `/:id/logo`, `/:id/users`, `/:id/reports`, `/:id/shadow-bans`, `/:id/audit`, `/:id/image-reviews` |
-| Events | `/organizations/:id/events`, `/:eventId`, `/mine`, `/:eventId/banner`, `/vote`, `/report`, `/hide`, `/unhide` |
+| Organizations | `/organizations`, `/organizations/:id`, `/:id/feed`, `/:id/logo`, `/:id/users`, `/:id/reports`, `/:id/shadow-bans`, `/:id/audit`, `/:id/image-reviews`, `/:id/event-reviews` |
+| Users (Superadmin) | `GET /users?filter=all\|without_organization`: every account, with its Organization |
+| Events | `/organizations/:id/events`, `/:eventId` (GET, PATCH to edit, DELETE), `/mine`, `/:eventId/banner`, `/vote`, `/report`, `/hide`, `/unhide` |
 | Catalog | `/tags` (and `/:tagId/promote`), `/link-labels` |
 | Images | `/image-reviews/escalated`, `/image-reviews/:imageId/approve\|reject`, `/screening-policy` |
 | Devices (Device token) | `/devices/connect`, `/me`, `/:deviceId/heartbeat`, `/logs`, `/telemetry`, `/commands/pending`, `/commands/:commandId/ack\|complete`, `/commands/:commandId/binary` |
@@ -223,6 +225,12 @@ flowchart TD
 - Screening combines Sightengine and OpenAI omni-moderation (the most severe score wins) against the Screening Policy (`GET`/`PUT /screening-policy`, Superadmin). Until a policy is set, and whenever Screening fails, Images wait in Image Review.
 - Image Review: `GET /organizations/:id/image-reviews` (Moderator+), `GET /image-reviews/escalated` (Superadmin), `POST /image-reviews/:imageId/approve|reject`. Nobody reviews their own Image; a rejection there shadow-bans the uploader.
 - Responses carry `banner`/`logo` as `{ url?, thumbhash }` resolved per viewer: the uploader always sees their latest Image through an expiring signed URL; everyone else sees the latest Approved Image, or only the thumbhash.
+
+## Event Review (AI review)
+
+Every Event's text goes through the `ContentReviewer` (DeepSeek, `src/io/content-review/deepseek.ts`) when it is created or edited, and every new banner goes with the text. A flag, or a review that cannot conclude, sets `reviewState: in_review`: the Event leaves the public listing, the feed and the public details until a Moderator, Admin or Superadmin decides it (`GET /organizations/:id/event-reviews`, `POST .../events/:eventId/approve|reject`, audited as `approve_event`/`reject_event`). A rejected Event goes back to review when its creator edits it. The rules live in `src/handlers/event-review.ts`; the full explanation (in Portuguese) is in the [root README](../../README.md#revisão-de-eventos-por-ia-deepseek).
+
+An Event also leaves the public listing and the feed as soon as its last Day Entry ends: at its end time, or at the end of that day (Brasília time) when it has none (`src/utils/schedule.ts`).
 
 ## Deployment
 

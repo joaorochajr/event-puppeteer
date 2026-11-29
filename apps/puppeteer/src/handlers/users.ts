@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AppIO } from '../io/index.ts';
-import type { ChangeRoleInput, User } from '../types/user.ts';
+import type { ChangeRoleInput, User, UserAccountView } from '../types/user.ts';
 import { organizationOf } from '../types/user.ts';
 import { hasAtLeastRole } from '../utils/roles.ts';
 
@@ -105,4 +105,42 @@ export async function removeUserHandler(request: Request, orgId: string, userId:
     details: { deletedEvents },
     createdAt: removedAt.toISOString()
   });
+}
+
+/** Which accounts the global user list shows. */
+export type AccountFilter = 'all' | 'without_organization';
+
+/**
+ * Every account of the system, for the Superadmin's global user list, with the name of the
+ * Organization each one belongs to. Removed accounts are included and marked.
+ *
+ * "Without organization" means the account is not active in any Organization: Superadmins
+ * (who belong to none) and accounts an Admin removed from their Organization.
+ * @throws UNAUTHORIZED without a valid session.
+ * @throws FORBIDDEN when the actor is not a Superadmin.
+ */
+export async function listAllUsersHandler(request: Request, filter: AccountFilter, io: AppIO): Promise<UserAccountView[]> {
+  const actor = await requireAuth(request, io);
+  if (actor.role !== 'Superadmin') throw new Error('FORBIDDEN');
+
+  const names = new Map((await io.orgRepo.getAll()).map(org => [org.id, org.name]));
+  const accounts = await io.userRepo.listAllAccounts();
+  const views: UserAccountView[] = accounts.map(account => {
+    const organizationName = account.organizationId === null ? undefined : names.get(account.organizationId);
+    return {
+      id: account.id,
+      firstName: account.firstName,
+      lastName: account.lastName,
+      email: account.email,
+      role: account.role,
+      isShadowBanned: account.isShadowBanned,
+      emailVerified: account.emailVerified,
+      createdAt: account.createdAt,
+      inOrganization: account.organizationId !== null && account.removedAt === null,
+      ...(account.organizationId !== null ? { organizationId: account.organizationId } : {}),
+      ...(organizationName !== undefined ? { organizationName } : {}),
+      ...(account.removedAt !== null ? { removedAt: account.removedAt } : {})
+    };
+  });
+  return filter === 'without_organization' ? views.filter(view => !view.inOrganization) : views;
 }

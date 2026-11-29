@@ -5,6 +5,7 @@
  */
 
 import type { Event } from "@/lib/api/schemas";
+import { HasEnded } from "@/domain/schedule";
 
 /** Where an own event stands. */
 export type OwnEventStatus =
@@ -12,7 +13,11 @@ export type OwnEventStatus =
   | "active"
   /** Hidden by moderation (manually or by reports). */
   | "hidden"
-  /** Every day of the schedule is in the past. */
+  /** Waiting for the moderation: the AI review flagged it or could not check it. */
+  | "review"
+  /** Refused by the moderation in Event Review: never shown publicly. */
+  | "rejected"
+  /** Every day of the schedule is over (past its end time). */
   | "past";
 
 /** One row of "Meus Eventos". */
@@ -26,19 +31,25 @@ export type OwnEvent = {
 };
 
 /**
- * Describes an event for the list. A hidden event is "hidden" even when it is
- * over: what the person needs to know first is that moderation removed it.
+ * Describes an event for the list. What the moderation decided comes first (rejected,
+ * hidden, waiting for review), even when the event is over: that is what the person needs
+ * to know first.
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil).
+ * @param nowMs - The current instant; when given, an event is "past" from its end time on
+ *   (as on the public pages), otherwise once all its days are before `today`.
  */
-export function ToOwnEvent(event: Event, today: string): OwnEvent {
+export function ToOwnEvent(event: Event, today: string, nowMs?: number): OwnEvent {
   const days = [...event.schedule]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map(({ date, startTime, endTime }) => ({ date, startTime, endTime }));
 
-  const status: OwnEventStatus = event.isHidden
-    ? "hidden"
-    : days.every((day) => day.date < today) ? "past" : "active";
+  const over = nowMs === undefined ? days.every((day) => day.date < today) : HasEnded(event.schedule, nowMs);
+  const status: OwnEventStatus = event.reviewState === "rejected"
+    ? "rejected"
+    : event.isHidden
+      ? "hidden"
+      : event.reviewState === "in_review" ? "review" : over ? "past" : "active";
 
   return { id: event.id, title: event.title, location: event.location, days, status };
 }

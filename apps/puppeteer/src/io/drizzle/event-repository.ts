@@ -1,6 +1,6 @@
-import { and, desc, eq } from 'drizzle-orm';
-import type { EventRepository } from '../index.ts';
-import type { Event } from '../../types/event.ts';
+import { and, asc, desc, eq } from 'drizzle-orm';
+import type { EventContentUpdate, EventRepository } from '../index.ts';
+import type { Event, EventReview } from '../../types/event.ts';
 import { event } from '../../db/schema.ts';
 import type { Database } from '../../db/index.ts';
 import { randomUUID } from 'node:crypto';
@@ -53,13 +53,66 @@ export class DrizzleEventRepository implements EventRepository {
   }
 
   async update(id: string, updates: Partial<Event>): Promise<Event | null> {
-    const { createdAt, ...rest } = updates;
+    const { createdAt, updatedAt, ...rest } = updates;
     const rows = await this.db.update(event)
-      .set({ ...rest, ...(createdAt !== undefined ? { createdAt: new Date(createdAt) } : {}) })
+      .set({
+        ...rest,
+        ...(createdAt !== undefined ? { createdAt: new Date(createdAt) } : {}),
+        ...(updatedAt !== undefined ? { updatedAt: new Date(updatedAt) } : {})
+      })
       .where(eq(event.id, id))
       .returning();
     const row = rows[0];
     return row ? this.mapToDomain(row) : null;
+  }
+
+  async replaceContent(id: string, content: EventContentUpdate): Promise<Event | null> {
+    const { updatedAt, ...rest } = content;
+    const rows = await this.db.update(event)
+      .set({ ...rest, updatedAt: new Date(updatedAt) })
+      .where(eq(event.id, id))
+      .returning();
+    const row = rows[0];
+    return row ? this.mapToDomain(row) : null;
+  }
+
+  async getReview(id: string): Promise<EventReview | null> {
+    const rows = await this.db.select().from(event).where(eq(event.id, id));
+    const row = rows[0];
+    return row ? this.reviewOf(row) : null;
+  }
+
+  async setReview(id: string, review: EventReview): Promise<Event | null> {
+    const rows = await this.db.update(event)
+      .set({
+        reviewState: review.state,
+        reviewText: review.text,
+        reviewBanner: review.banner,
+        reviewDecidedBy: review.decidedBy ?? null,
+        reviewDecidedAt: review.decidedAt !== undefined ? new Date(review.decidedAt) : null
+      })
+      .where(eq(event.id, id))
+      .returning();
+    const row = rows[0];
+    return row ? this.mapToDomain(row) : null;
+  }
+
+  /** Oldest first. */
+  async listInReview(orgId: string): Promise<Array<{ event: Event; review: EventReview }>> {
+    const rows = await this.db.select().from(event)
+      .where(and(eq(event.organizationId, orgId), eq(event.reviewState, 'in_review'), eq(event.isDeleted, false)))
+      .orderBy(asc(event.createdAt));
+    return rows.map(r => ({ event: this.mapToDomain(r), review: this.reviewOf(r) }));
+  }
+
+  private reviewOf(row: EventRow): EventReview {
+    return {
+      state: parseReviewState(row.reviewState),
+      text: row.reviewText ?? null,
+      banner: row.reviewBanner ?? null,
+      ...(row.reviewDecidedBy !== null ? { decidedBy: row.reviewDecidedBy } : {}),
+      ...(row.reviewDecidedAt !== null ? { decidedAt: row.reviewDecidedAt.toISOString() } : {})
+    };
   }
 
   /**
@@ -68,12 +121,27 @@ export class DrizzleEventRepository implements EventRepository {
    * optional fields).
    */
   private mapToDomain(row: EventRow): Event {
-    const { latitude, longitude, createdAt, ...rest } = row;
+    const {
+      latitude, longitude, createdAt, updatedAt, reviewState,
+      reviewText: _text, reviewBanner: _banner, reviewDecidedBy: _decidedBy, reviewDecidedAt: _decidedAt,
+      ...rest
+    } = row;
     return {
       ...rest,
       createdAt: createdAt.toISOString(),
+      reviewState: parseReviewState(reviewState),
+      ...(updatedAt !== null ? { updatedAt: updatedAt.toISOString() } : {}),
       ...(latitude !== null ? { latitude } : {}),
       ...(longitude !== null ? { longitude } : {})
     };
   }
+}
+
+/**
+ * The stored review state as the domain type.
+ * @throws when the column holds something else, which the `event_review_state` check forbids.
+ */
+function parseReviewState(value: string): Event['reviewState'] {
+  if (value === 'approved' || value === 'in_review' || value === 'rejected') return value;
+  throw new Error(`Event has an unknown review state: ${value}`);
 }

@@ -13,7 +13,7 @@
  * @module
  */
 
-import type { CreateEventInput, Tag } from "@/lib/api/schemas";
+import type { CreateEventInput, Event, Tag } from "@/lib/api/schemas";
 
 /** One day of the schedule as typed in the form. Empty strings mean "not filled". */
 export type DayEntryForm = {
@@ -139,8 +139,10 @@ export function ValidateCoordinates(data: Pick<EventFormData, "latitude" | "long
  * earlier than it; the same date can't appear twice.
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil), passed in to keep this pure.
+ * @param keptPastDates - Dates the event already had when editing it: they may stay even
+ *   when already past (an event that is still going on keeps its first days).
  */
-export function ValidateSchedule(days: DayEntryForm[], today: string): EventFormErrors {
+export function ValidateSchedule(days: DayEntryForm[], today: string, keptPastDates: ReadonlySet<string> = new Set()): EventFormErrors {
   const errors: EventFormErrors = {};
 
   if (days.length === 0) {
@@ -154,7 +156,7 @@ export function ValidateSchedule(days: DayEntryForm[], today: string): EventForm
     const at = `days.${index}`;
 
     if (!DATE.test(day.date)) errors[`${at}.date`] = "Escolha a data.";
-    else if (day.date < today) errors[`${at}.date`] = "A data não pode ser anterior a hoje.";
+    else if (day.date < today && !keptPastDates.has(day.date)) errors[`${at}.date`] = "A data não pode ser anterior a hoje.";
     else if (seen.has(day.date)) errors[`${at}.date`] = "Esta data já está na programação.";
     seen.add(day.date);
 
@@ -199,12 +201,13 @@ export function ValidateNewTag(name: string): EventFormErrors {
  * Every rule of the editor. Empty result = the event can be sent.
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil).
+ * @param keptPastDates - When editing, the dates the event already had (see {@link ValidateSchedule}).
  */
-export function ValidateEvent(data: EventFormData, today: string): EventFormErrors {
+export function ValidateEvent(data: EventFormData, today: string, keptPastDates?: ReadonlySet<string>): EventFormErrors {
   return {
     ...ValidateBasics(data),
     ...ValidateCoordinates(data),
-    ...ValidateSchedule(data.days, today),
+    ...ValidateSchedule(data.days, today, keptPastDates),
     ...ValidateLinks(data.links),
   };
 }
@@ -243,5 +246,27 @@ export function ToCreateEventInput(data: EventFormData): CreateEventInput {
       })),
     tags: data.tags.map((tag) => ({ tagId: tag.id, isFreeForm: !tag.isSystemDefined })),
     links: data.links.map((link) => ({ labelId: link.labelId, url: link.url.trim() })),
+  };
+}
+
+/**
+ * The editor's data for an existing event, to edit it. Tags are looked up in `catalog`
+ * (a tag the catalog doesn't know is kept by id, as free-form). The banner starts empty:
+ * the current one stays unless a new picture is chosen.
+ */
+export function FromEvent(event: Event, catalog: readonly Tag[]): EventFormData {
+  const byId = new Map(catalog.map((tag) => [tag.id, tag]));
+  return {
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    latitude: event.latitude === undefined ? "" : String(event.latitude),
+    longitude: event.longitude === undefined ? "" : String(event.longitude),
+    days: [...event.schedule]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((day, index) => ({ key: `day-${index}`, date: day.date, startTime: day.startTime ?? "", endTime: day.endTime ?? "" })),
+    tags: event.tags.map((tag) => byId.get(tag.tagId) ?? { id: tag.tagId, name: tag.tagId, isSystemDefined: !tag.isFreeForm }),
+    links: event.links.map((link, index) => ({ key: `link-${index}`, labelId: link.labelId, url: link.url })),
+    banner: null,
   };
 }

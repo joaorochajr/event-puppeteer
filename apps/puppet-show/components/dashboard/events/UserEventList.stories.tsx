@@ -39,6 +39,7 @@ const meta = {
   args: {
     state: { status: "ready", events: EVENTS },
     onDelete: fn(),
+    onEdit: fn(),
     onRetry: fn(),
   },
   tags: ["autodocs"],
@@ -49,7 +50,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Every status, multi-day schedule, link to the public page and delete. */
 export const Loaded: Story = {
-  args: { onDelete: fn() },
+  args: { onDelete: fn(), onEdit: fn() },
   play: async ({ args, canvas }) => {
     await expect(canvas.getByText("Ativo")).toBeInTheDocument();
     await expect(canvas.getByText("Encerrado")).toBeInTheDocument();
@@ -58,7 +59,8 @@ export const Loaded: Story = {
     await expect(canvas.getByText("21/11/2026, a partir de 09:00")).toBeInTheDocument();
     await expect(canvas.getByText("01/10/2026, dia todo")).toBeInTheDocument();
     await expect(canvas.getByRole("link", { name: "Ver página de Feira de Ciências" })).toHaveAttribute("href", "/eventos/evt-1");
-    await expect(canvas.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Editar Feira de Ciências" }));
+    await expect(args.onEdit).toHaveBeenCalledWith(EVENTS[0]);
 
     await userEvent.click(canvas.getByRole("button", { name: "Excluir Venda de rifas" }));
     await expect(args.onDelete).toHaveBeenCalledWith(EVENTS[2]);

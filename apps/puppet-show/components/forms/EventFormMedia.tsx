@@ -16,9 +16,10 @@
 import { useState } from "react";
 import { MdAdd, MdClose, MdDeleteOutline } from "react-icons/md";
 import { BlobPreview } from "@/components/ui/BlobPreview";
+import { ImageWithPlaceholder } from "@/components/ui/ImageWithPlaceholder";
 import { ImageCropper } from "@/components/ui/ImageCropper";
 import { BANNER_RULES } from "@/utils/crop";
-import type { LinkLabel, Tag } from "@/lib/api/schemas";
+import type { ImageView, LinkLabel, Tag } from "@/lib/api/schemas";
 import type { Result } from "@/lib/result";
 import {
   ValidateNewTag, type EventFormData, type EventFormErrors, type EventLinkForm,
@@ -48,11 +49,13 @@ export type EventFormMediaProps = {
    * error is a message for the person.
    */
   onCreateTag: (name: string) => Promise<Result<Tag, string>>;
+  /** When editing: the event's current banner (`null` without one); a new picture replaces it. */
+  currentBanner?: ImageView | null;
 };
 
 /** Tags, links and banner. */
 export function EventFormMedia({
-  idPrefix, data, errors, disabled, tags, linkLabels, onChange, onAddLink, onCreateTag,
+  idPrefix, data, errors, disabled, tags, linkLabels, onChange, onAddLink, onCreateTag, currentBanner,
 }: EventFormMediaProps) {
   const [newTag, setNewTag] = useState("");
   const [newTagError, setNewTagError] = useState("");
@@ -246,6 +249,12 @@ export function EventFormMedia({
         <legend className={LEGEND}>
           Banner <span className="font-normal text-fg-3">(opcional)</span>
         </legend>
+        {data.banner === null && currentBanner !== undefined && currentBanner !== null && (
+          <div className="column gap-2">
+            <ImageWithPlaceholder image={currentBanner} alt="Banner atual do evento" className="aspect-video w-full rounded-[18px] border border-line" />
+            <p className={FIELD_HINT}>Este é o banner atual. Ele continua se você não escolher outra imagem abaixo.</p>
+          </div>
+        )}
         {data.banner === null ? (
           <ImageCropper rules={BANNER_RULES} purpose="banner do evento" disabled={disabled} onCropped={(banner) => onChange({ banner })} />
         ) : (
@@ -255,7 +264,9 @@ export function EventFormMedia({
               <MdDeleteOutline aria-hidden className="h-4 w-4" /> Remover banner
             </button>
             <p className={FIELD_HINT}>
-              O banner é enviado quando o evento for publicado e passa por uma análise automática antes de aparecer para todos.
+              {currentBanner === undefined
+                ? "O banner é enviado quando o evento for publicado e passa por uma análise automática antes de aparecer para todos."
+                : "O novo banner é enviado quando você salvar e passa por uma análise automática antes de aparecer para todos."}
             </p>
           </div>
         )}

@@ -90,3 +90,24 @@ export const ChangeRoleBody = t.Object({
   role: UserRoleSchema
 });
 export type ChangeRoleInput = Static<typeof ChangeRoleBody>;
+
+/**
+ * An account as the Superadmin's global user list shows it. `inOrganization` is false for
+ * Superadmins (who belong to no Organization) and for accounts removed from their
+ * Organization; `organizationId`/`organizationName` still tell where a removed account was.
+ */
+export const UserAccountViewSchema = t.Object({
+  id: t.String(),
+  firstName: t.String(),
+  lastName: t.String(),
+  email: t.String(),
+  role: UserRoleSchema,
+  isShadowBanned: t.Boolean(),
+  emailVerified: t.Boolean(),
+  createdAt: t.String({ format: 'date-time' }),
+  inOrganization: t.Boolean(),
+  organizationId: t.Optional(t.String()),
+  organizationName: t.Optional(t.String()),
+  removedAt: t.Optional(t.String({ format: 'date-time' }))
+});
+export type UserAccountView = Static<typeof UserAccountViewSchema>;

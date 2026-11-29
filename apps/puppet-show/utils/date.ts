@@ -64,3 +64,23 @@ export function ElapsedLabel(fromMs: number, nowMs: number): string {
   if (seconds < 60) return `${seconds} s`;
   return `${Math.floor(seconds / 60)} min`;
 }
+
+/**
+ * An instant (ISO date-time) as people in Brazil read it: `"28/11/2026 às 13:25"`;
+ * the input itself when it isn't a valid date-time.
+ */
+export function DateTimeInBrazil(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const at = new Date(ms);
+  const date = at.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+  const time = at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  return `${date} às ${time}`;
+}
+
+/** Only the date of an instant, in Brazil: `"28/11/2026"`; the input itself when invalid. */
+export function DateInBrazil(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  return new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+}

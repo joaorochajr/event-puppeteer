@@ -104,6 +104,10 @@ _Avoid_: Strike, violation
 The human decision on an Image whose Screening ended In Review. Performed by the Organization's Moderators and Admins, or by a Superadmin — never by the Image's uploader. When no other eligible reviewer exists, the Image goes to the Superadmins; if none other than the uploader exists, it stays Pending. Previews are blurred until the reviewer chooses to reveal them. Every decision is recorded in the Audit Trail.
 _Avoid_: Manual moderation, approval queue
 
+**Event Review**:
+The check every Event goes through before it is public. The AI review (DeepSeek) reads its text when it is created or edited, and every new banner together with the text. When the AI flags something, or cannot conclude, the Event waits In Review: only its creator and the Organization's Moderators, Admins and Superadmins see it until one of them (never its creator) approves or rejects it. A rejected Event is never public; editing it sends it back to Event Review. Rejecting does not shadow-ban the creator.
+_Avoid_: Content moderation queue, AI filter, approval queue
+
 **Audit Trail**:
 A log of all moderation actions (hide/unhide event, lift shadow ban, etc.) recording who performed the action and when. Exists for accountability and review purposes.
 _Avoid_: Changelog, history, activity log

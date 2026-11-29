@@ -18,6 +18,8 @@ import { bansQuery } from "./bans/DashboardBansContainer";
 import { devicesQuery } from "./devices/DashboardDevicesContainer";
 import type { DashboardSection } from "./DashboardSections";
 import { ownEventListQuery } from "./events/DashboardEventsContainer";
+import { eventReviewQuery } from "./event-reviews/DashboardEventReviewsContainer";
+import { allUsersQuery } from "./global/users/GlobalUsersContainer";
 import { organizationImagesQuery } from "./images/DashboardImagesContainer";
 import { escalatedImagesQuery } from "./global/images/GlobalImagesContainer";
 import { orphansQuery } from "./global/devices/GlobalDevicesContainer";
@@ -56,6 +58,7 @@ export function DashboardEntryWarmups(user: User): Warmup[] {
 export function SectionWarmups(section: DashboardSection, user: User, orgId: string | null): Warmup[] {
   switch (section) {
     case "global-orgs": return [WarmLoaded(organizationListQuery())];
+    case "global-users": return [WarmLoaded(allUsersQuery())];
     case "global-devices": return [WarmLoaded(orphansQuery())];
     case "global-tags": return [WarmLoaded(globalTagsQuery())];
     case "global-links": return [WarmLoaded(globalLabelsQuery())];
@@ -68,6 +71,7 @@ export function SectionWarmups(section: DashboardSection, user: User, orgId: str
   switch (section) {
     case "events": return [WarmLoaded(ownEventListQuery(orgId))];
     case "reports": return [WarmLoaded(reportQueueQuery(orgId))];
+    case "event-reviews": return [WarmLoaded(eventReviewQuery(orgId))];
     case "images": return [WarmLoaded(organizationImagesQuery(orgId))];
     case "bans": return [WarmLoaded(bansQuery(orgId))];
     case "audit": return [WarmLoaded(auditQuery(orgId, user.id, PersonName(user)))];

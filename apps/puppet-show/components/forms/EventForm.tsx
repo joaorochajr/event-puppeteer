@@ -20,7 +20,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MdArrowForward } from "react-icons/md";
 import { ErrorAlert } from "@/components/ui/Feedback";
-import type { CreateEventInput, LinkLabel, Tag } from "@/lib/api/schemas";
+import type { CreateEventInput, ImageView, LinkLabel, Tag } from "@/lib/api/schemas";
 import type { Result } from "@/lib/result";
 import {
   ErrorsOfStep, EVENT_FORM_STEPS, HasEventErrors, StepOfField, ToCreateEventInput, ValidateEvent,
@@ -54,6 +54,11 @@ export type EventFormProps = {
   onCreateTag: (name: string) => Promise<Result<Tag, string>>;
   /** Reads the device position. */
   onLocate: () => Promise<Result<Coordinates, string>>;
+  /**
+   * Edits an existing event instead of creating one: the form starts with its data, its
+   * own dates may stay even when past, and the last button says "Salvar alterações".
+   */
+  editing?: { initial: EventFormData; currentBanner: ImageView | null };
 };
 
 /** What each step is called in the progress bar, and the question its heading asks. */
@@ -87,14 +92,16 @@ function FieldLabel(path: string): string {
 
 /** A step-by-step editor that produces a `CreateEventInput`. */
 export function EventForm({
-  tags, linkLabels, today, busy, generalError, onSubmit, onCancel, onCreateTag, onLocate,
+  tags, linkLabels, today, busy, generalError, onSubmit, onCancel, onCreateTag, onLocate, editing,
 }: EventFormProps) {
   const idPrefix = useId();
-  const nextKey = useRef(1);
+  // Rows of an edited event already use keys day-0…, link-0…: start past them.
+  const nextKey = useRef(editing === undefined ? 1 : 1 + editing.initial.days.length + editing.initial.links.length);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
-  const [data, setData] = useState<EventFormData>({
+  const [keptPastDates] = useState<ReadonlySet<string>>(() => new Set(editing?.initial.days.map((day) => day.date) ?? []));
+  const [data, setData] = useState<EventFormData>(() => editing?.initial ?? {
     title: "",
     description: "",
     location: "",
@@ -111,7 +118,7 @@ export function EventForm({
   const focusTarget = useRef<"heading" | "summary" | string | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
 
-  const allErrors = ValidateEvent(data, today);
+  const allErrors = ValidateEvent(data, today, keptPastDates);
   const shownErrors: EventFormErrors = Object.fromEntries(
     Object.entries(allErrors).filter(([path]) => checkedSteps.has(StepOfField(path))),
   );
@@ -254,6 +261,7 @@ export function EventForm({
             onChange={change}
             onAddLink={() => change({ links: [...data.links, { key: newKey("link"), labelId: "", url: "" }] })}
             onCreateTag={onCreateTag}
+            {...(editing !== undefined ? { currentBanner: editing.currentBanner } : {})}
           />
         )}
       </section>
@@ -273,7 +281,11 @@ export function EventForm({
           <span />
         )}
         <button type="submit" disabled={busy} className="button main min-h-12 px-[22px] text-[15px]">
-          {isLast ? (busy ? "Publicando..." : "Publicar evento") : "Avançar"}
+          {isLast
+            ? editing !== undefined
+              ? (busy ? "Salvando..." : "Salvar alterações")
+              : (busy ? "Publicando..." : "Publicar evento")
+            : "Avançar"}
           <MdArrowForward aria-hidden className="h-[18px] w-[18px]" />
         </button>
       </div>

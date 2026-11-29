@@ -1,5 +1,5 @@
-import { eq, ilike, and, isNull } from 'drizzle-orm';
-import type { UserRepository } from '../index.ts';
+import { asc, eq, ilike, and, isNull } from 'drizzle-orm';
+import type { UserAccount, UserRepository } from '../index.ts';
 import type { User, UserUpdate } from '../../types/user.ts';
 import { organizationOf } from '../../types/user.ts';
 import { user } from '../../db/schema.ts';
@@ -92,6 +92,22 @@ export class DrizzleUserRepository implements UserRepository {
       .where(and(eq(user.id, id), isNull(user.removedAt)))
       .returning({ id: user.id });
     return rows.length > 0;
+  }
+
+  async listAllAccounts(): Promise<UserAccount[]> {
+    const rows = await this.db.select().from(user).orderBy(asc(user.createdAt));
+    return rows.map(row => ({
+      id: row.id,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      role: this.mapToDomain(row).role,
+      organizationId: row.organizationId,
+      isShadowBanned: row.isShadowBanned,
+      emailVerified: row.emailVerified,
+      createdAt: row.createdAt.toISOString(),
+      removedAt: row.removedAt === null ? null : row.removedAt.toISOString()
+    }));
   }
 
   /**

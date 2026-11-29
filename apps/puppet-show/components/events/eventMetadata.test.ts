@@ -12,6 +12,7 @@ const EVENT: Event = {
   isHidden: false,
   isDeleted: false,
   createdAt: "2026-10-29T16:38:18.906Z",
+  reviewState: "approved",
   schedule: [{ eventId: "c0765d47", date: "2026-11-13", startTime: "08:00" }],
   tags: [],
   links: [],

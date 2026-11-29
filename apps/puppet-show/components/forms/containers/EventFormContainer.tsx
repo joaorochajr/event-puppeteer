@@ -10,6 +10,10 @@
  * Used by the dashboard (inside the organization being managed) and by
  * `/eventos/novo` (the person's own organization).
  *
+ * With `eventId` it edits that event instead: it loads the event, starts the
+ * form with its data and saves with `PATCH` (then uploads a new banner, when
+ * one was chosen).
+ *
  * @module
  */
 
@@ -22,7 +26,8 @@ import type { Coordinates } from "../EventFormBasics";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
 import { api, ApiErrorMessage } from "@/lib/api/client";
 import type { CreateEventInput, Event, Tag } from "@/lib/api/schemas";
-import { feedQuery, linkLabelsQuery, ownEventsKey, tagsQuery } from "@/lib/query/queries";
+import { eventQuery, feedQuery, linkLabelsQuery, ownEventsKey, tagsQuery } from "@/lib/query/queries";
+import { FromEvent } from "@/utils/validation/EventValidation";
 import { useApiQuery } from "@/lib/query/useApiQuery";
 import { Err, Ok, type Result } from "@/lib/result";
 import { TodayInBrazil } from "@/utils/date";
@@ -31,8 +36,10 @@ import { TodayInBrazil } from "@/utils/date";
 export type EventFormContainerProps = {
   /** Organization the event is published in. */
   orgId: string;
-  /** Called with the event the API created. */
+  /** Called with the event the API created (or saved, when editing). */
   onCreated: (event: Event) => void;
+  /** Edits this event (of `orgId`) instead of creating one. */
+  eventId?: string;
   /** Shows a "Cancelar" button when given. */
   onCancel?: () => void;
 };
@@ -63,11 +70,13 @@ function ReadPosition(): Promise<Result<Coordinates, string>> {
 }
 
 /** The event editor wired to the API. */
-export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormContainerProps) {
+export function EventFormContainer({ orgId, onCreated, onCancel, eventId }: EventFormContainerProps) {
   const [today] = useState(TodayInBrazil);
   const client = useQueryClient();
   const tags = useApiQuery(tagsQuery());
   const linkLabels = useApiQuery(linkLabelsQuery());
+  const editing = eventId !== undefined;
+  const existing = useApiQuery(eventQuery(orgId, eventId ?? ""), { enabled: editing });
   const [busy, setBusy] = useState(false);
   const [generalError, setGeneralError] = useState("");
   /** The event published without its banner, and why the banner upload failed. */
@@ -76,6 +85,7 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
   function reloadCatalog() {
     tags.refetch();
     linkLabels.refetch();
+    if (editing) existing.refetch();
   }
 
   /** Adds `tag` to the catalog the form offers (and every other screen), unless it's already there. */
@@ -109,10 +119,10 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
   async function submit(input: CreateEventInput, banner: Blob | null) {
     setBusy(true);
     setGeneralError("");
-    const created = await api.events.create(orgId, input);
+    const created = eventId !== undefined ? await api.events.update(orgId, eventId, input) : await api.events.create(orgId, input);
     if (!created.ok) {
       setBusy(false);
-      setGeneralError(`Não foi possível publicar o evento. ${ApiErrorMessage(created.error)}`);
+      setGeneralError(`${editing ? "Não foi possível salvar as alterações." : "Não foi possível publicar o evento."} ${ApiErrorMessage(created.error)}`);
       return;
     }
     if (banner !== null) {
@@ -126,6 +136,7 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
     setBusy(false);
     void client.invalidateQueries({ queryKey: feedQuery(orgId).queryKey });
     void client.invalidateQueries({ queryKey: ownEventsKey(orgId) });
+    if (eventId !== undefined) client.removeQueries({ queryKey: eventQuery(orgId, eventId).queryKey });
     onCreated(created.value);
   }
 
@@ -133,20 +144,22 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
     return (
       <div className="column gap-3">
         <ErrorAlert>
-          O evento foi publicado, mas o banner não pôde ser enviado. {bannerFailure.message} Você pode enviar o banner de novo na página do evento.
+          {editing ? "As alterações foram salvas" : "O evento foi publicado"}, mas o banner não pôde ser enviado. {bannerFailure.message} Você pode enviar o banner de novo na página do evento.
         </ErrorAlert>
         <button type="button" onClick={() => onCreated(bannerFailure.event)} className="button self-start">Continuar</button>
       </div>
     );
   }
 
-  if (tags.value === null || linkLabels.value === null) {
+  if (tags.value === null || linkLabels.value === null || (editing && existing.value === null)) {
     const message = tags.error !== null
       ? `Não foi possível carregar as tags. ${ApiErrorMessage(tags.error)}`
       : linkLabels.error !== null
         ? `Não foi possível carregar os tipos de link. ${ApiErrorMessage(linkLabels.error)}`
-        : null;
-    if (message === null) return <LoadingMessage>Carregando tags e tipos de link...</LoadingMessage>;
+        : editing && existing.error !== null
+          ? `Não foi possível carregar o evento. ${ApiErrorMessage(existing.error)}`
+          : null;
+    if (message === null) return <LoadingMessage>{editing ? "Carregando o evento..." : "Carregando tags e tipos de link..."}</LoadingMessage>;
     return (
       <div className="column gap-3">
         <ErrorAlert>{message}</ErrorAlert>
@@ -166,6 +179,9 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
       onCancel={onCancel}
       onCreateTag={createTag}
       onLocate={ReadPosition}
+      {...(editing && existing.value !== null
+        ? { editing: { initial: FromEvent(existing.value, tags.value), currentBanner: existing.value.banner ?? null } }
+        : {})}
     />
   );
 }

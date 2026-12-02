@@ -59,7 +59,7 @@ export const Admin: Story = {
 export const SuperadminGlobal: Story = {
   args: { role: "Superadmin", orgId: null, contextName: "Sistema Global", organizations: ORGS, pathname: "/dashboard/global/orgs" },
   play: async ({ canvas }) => {
-    await expect(Sections(canvas)).toEqual(["Organizações", "Dispositivos Órfãos", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem"]);
+    await expect(Sections(canvas)).toEqual(["Organizações", "Dispositivos Órfãos", "Todos os Usuários", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem"]);
     await expect(canvas.getByRole("button", { name: /Sistema Global/ })).toHaveAttribute("aria-expanded", "false");
   },
 };

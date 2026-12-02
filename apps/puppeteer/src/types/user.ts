@@ -90,3 +90,40 @@ export const ChangeRoleBody = t.Object({
   role: UserRoleSchema
 });
 export type ChangeRoleInput = Static<typeof ChangeRoleBody>;
+
+/** What the system-wide user listing adds to a User: the account's state as better-auth keeps it. */
+const accountFields = {
+  emailVerified: t.Boolean({ description: 'Whether the User confirmed their email address' }),
+  /** ISO 8601. */
+  createdAt: t.String({ format: 'date-time', description: 'When the account was created' }),
+  /** ISO 8601, kept to the hour; null until the first authenticated request. */
+  lastSeenAt: t.Union([t.String({ format: 'date-time' }), t.Null()], { description: 'Last authenticated request, accurate to one hour; null when the User never made one' })
+};
+
+/** One row of the system-wide user listing (`GET /users`). */
+export const UserAccountSchema = t.Union([
+  t.Object({ ...userFields, ...accountFields, role: t.Literal('Superadmin') }),
+  t.Object({ ...userFields, ...accountFields, role: OrgRoleSchema, organizationId: t.String() })
+]);
+export type UserAccount = Static<typeof UserAccountSchema>;
+
+/** Largest page `GET /users` answers. */
+export const MAX_USERS_PAGE_SIZE = 100;
+
+export const ListUsersQuery = t.Object({
+  page: t.Numeric({ minimum: 1, multipleOf: 1, description: 'Page number, from 1' }),
+  pageSize: t.Numeric({ minimum: 1, maximum: MAX_USERS_PAGE_SIZE, multipleOf: 1, description: `Users per page, at most ${MAX_USERS_PAGE_SIZE}` }),
+  search: t.Optional(t.String({ description: 'Part of the name (accents and case ignored) or of the email' })),
+  role: t.Optional(UserRoleSchema)
+});
+export type ListUsersInput = Static<typeof ListUsersQuery>;
+
+/** A page of the system-wide user listing. */
+export const UserAccountPageSchema = t.Object({
+  items: t.Array(UserAccountSchema),
+  /** How many Users match the filters, across every page. */
+  total: t.Integer({ minimum: 0 }),
+  page: t.Integer({ minimum: 1 }),
+  pageSize: t.Integer({ minimum: 1 })
+});
+export type UserAccountPage = Static<typeof UserAccountPageSchema>;

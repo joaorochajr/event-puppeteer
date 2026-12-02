@@ -1,5 +1,5 @@
 import type { Organization } from '../types/organization.ts';
-import type { User, NewUser, UserUpdate } from '../types/user.ts';
+import type { User, NewUser, UserUpdate, UserAccount, UserRole } from '../types/user.ts';
 import type { Tag, LinkLabel } from '../types/tag.ts';
 import type { Event } from '../types/event.ts';
 import type { Vote } from '../types/vote.ts';
@@ -39,6 +39,17 @@ export interface UserRepository {
    * @returns false when there is no such User or they were already removed.
    */
   markRemoved(id: string, removedAt: Date): Promise<boolean>;
+  /**
+   * Every User of the system, Superadmins included, whatever their Organization, ordered
+   * by name then id. Removed Users are left out. `search` matches part of the
+   * normalized name or of the email (case ignored); `role` keeps one role.
+   */
+  listAccounts(filter: { search?: string; role?: UserRole; offset: number; limit: number }): Promise<{ items: UserAccount[]; total: number }>;
+  /**
+   * Records an authenticated request at `now`, unless one was recorded less than an
+   * hour before (so at most one write per User per hour). Removed Users are skipped.
+   */
+  recordSeen(id: string, now: Date): Promise<void>;
 }
 
 export interface TagRepository {

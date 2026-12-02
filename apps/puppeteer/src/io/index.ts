@@ -48,8 +48,9 @@ export interface UserRepository {
   /**
    * Records an authenticated request at `now`, unless one was recorded less than an
    * hour before (so at most one write per User per hour). Removed Users are skipped.
+   * The error says why it could not be written.
    */
-  recordSeen(id: string, now: Date): Promise<void>;
+  recordSeen(id: string, now: Date): Promise<Result<void, string>>;
 }
 
 export interface TagRepository {

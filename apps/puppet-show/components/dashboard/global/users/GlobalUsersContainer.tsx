@@ -97,7 +97,7 @@ function AllUsers() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const organizationNames = new Map((organizations.value ?? []).map((org) => [org.id, org.name]));
+  const organizationNames = organizations.value === null ? null : new Map(organizations.value.map((org) => [org.id, org.name]));
   const result = loaded.result;
   const searching = loaded.fetching || filter.search !== search.trim();
 
@@ -107,7 +107,7 @@ function AllUsers() {
 
       {organizations.error !== null && (
         <ErrorAlert>
-          Não foi possível carregar os nomes das organizações; elas aparecem pelo identificador. {ApiErrorMessage(organizations.error)}
+          Não foi possível carregar os nomes das organizações. {ApiErrorMessage(organizations.error)}
         </ErrorAlert>
       )}
 

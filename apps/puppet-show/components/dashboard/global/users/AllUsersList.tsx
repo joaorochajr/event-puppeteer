@@ -12,29 +12,21 @@
 
 import type { UserAccount } from "@/lib/api/schemas";
 import { FormatInstant } from "../../audit/instant";
+import { CellLabel, Initials } from "../../users/UserCells";
 import { ROLE_LABELS } from "../../roleLabels";
 
 /** Props of {@link AllUsersList}. */
 export type AllUsersListProps = {
   /** The people of the current page, in the order the API gave. */
   users: UserAccount[];
-  /** Name of each organization by id; an id missing here is shown as is. */
-  organizationNames: ReadonlyMap<string, string>;
+  /** Name of each organization by id (an id missing here is shown as is); `null` when the names could not be loaded. */
+  organizationNames: ReadonlyMap<string, string> | null;
 };
 
-/** `"MM"` for Maria Membro. */
-function Initials(user: UserAccount): string {
-  return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
-}
-
-/** Label shown before a value when the table is stacked, where the header row is hidden. */
-function CellLabel({ children }: { children: string }) {
-  return <span aria-hidden className="cell-label">{children}</span>;
-}
-
 /** Where the person works: their organization's name, or the global context for a Superadmin. */
-function OrganizationCell({ user, organizationNames }: { user: UserAccount; organizationNames: ReadonlyMap<string, string> }) {
+function OrganizationCell({ user, organizationNames }: { user: UserAccount; organizationNames: ReadonlyMap<string, string> | null }) {
   if (user.role === "Superadmin") return <span className="t2">Sistema Global</span>;
+  if (organizationNames === null) return <span className="t3">Nome não carregado</span>;
   const name = organizationNames.get(user.organizationId);
   if (name === undefined) return <span className="t2 break-all">Organização {user.organizationId}</span>;
   return <span className="break-words">{name}</span>;

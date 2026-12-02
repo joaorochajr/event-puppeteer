@@ -1,3 +1,4 @@
+import { err, ok, type Result } from '../../utils/result.ts';
 import { eq, ilike, and, or, isNull, lt, asc, count, type SQL } from 'drizzle-orm';
 import type { UserRepository } from '../index.ts';
 import type { User, UserAccount, UserRole, UserUpdate } from '../../types/user.ts';
@@ -129,11 +130,16 @@ export class DrizzleUserRepository implements UserRepository {
     };
   }
 
-  async recordSeen(id: string, now: Date): Promise<void> {
+  async recordSeen(id: string, now: Date): Promise<Result<void, string>> {
     const anHourAgo = new Date(now.getTime() - SEEN_PRECISION_MS);
-    await this.db.update(user)
-      .set({ lastSeenAt: now })
-      .where(and(eq(user.id, id), isNull(user.removedAt), or(isNull(user.lastSeenAt), lt(user.lastSeenAt, anHourAgo))));
+    try {
+      await this.db.update(user)
+        .set({ lastSeenAt: now })
+        .where(and(eq(user.id, id), isNull(user.removedAt), or(isNull(user.lastSeenAt), lt(user.lastSeenAt, anHourAgo))));
+      return ok(undefined);
+    } catch (cause) {
+      return err(cause instanceof Error ? cause.message : String(cause));
+    }
   }
 
   /**

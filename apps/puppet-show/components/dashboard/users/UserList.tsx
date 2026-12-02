@@ -13,6 +13,7 @@
 
 import type { OrgRole, User } from "@/lib/api/schemas";
 import { MdArrowUpward } from "react-icons/md";
+import { CellLabel, Initials } from "./UserCells";
 import { ROLE_LABELS } from "../roleLabels";
 
 /** Roles an Admin can give, lowest first. */
@@ -39,16 +40,6 @@ export type UserListProps = {
 /** `"Maria Membro"`. */
 export function FullName(user: User): string {
   return `${user.firstName} ${user.lastName}`;
-}
-
-/** `"MM"` for Maria Membro. */
-function Initials(user: User): string {
-  return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
-}
-
-/** Label shown before a value when the table is stacked, where the header row is hidden. */
-function CellLabel({ children }: { children: string }) {
-  return <span aria-hidden className="cell-label">{children}</span>;
 }
 
 /** Type guard for the role select's value. */

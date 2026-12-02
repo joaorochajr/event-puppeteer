@@ -7,14 +7,16 @@ import { hasAtLeastRole } from '../utils/roles.ts';
 
 /**
  * Resolves the logged-in User from the request's session, and records the request as
- * the User's last access (written at most once an hour, alongside the lookup).
+ * the User's last access (written at most once an hour, alongside the lookup). A last
+ * access that cannot be written is logged and never refuses the request.
  * @throws UNAUTHORIZED without a valid session, or when the User is unknown or removed
  * (checked even though removal also ends their sessions).
  */
 export async function requireAuth(request: Request, io: AppIO): Promise<User> {
   const userId = await io.auth.getSessionUserId(request);
   if (!userId) throw new Error('UNAUTHORIZED');
-  const [user] = await Promise.all([io.userRepo.getById(userId), io.userRepo.recordSeen(userId, new Date())]);
+  const [user, seen] = await Promise.all([io.userRepo.getById(userId), io.userRepo.recordSeen(userId, new Date())]);
+  if (!seen.ok) console.error(`[users] last access of ${userId} not recorded → ${seen.error}`);
   if (!user) throw new Error('UNAUTHORIZED');
   return user;
 }

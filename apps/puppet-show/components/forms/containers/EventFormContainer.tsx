@@ -7,6 +7,10 @@
  * fails the event is already published: the person is told so (and that the
  * banner can be sent again from the event's page) before moving on.
  *
+ * What is typed is kept as a draft in `localStorage` (see
+ * {@link ReadEventDraft}) and loaded when the editor opens again; the draft is
+ * removed only once the API has created the event.
+ *
  * Used by the dashboard (inside the organization being managed) and by
  * `/eventos/novo` (the person's own organization).
  *
@@ -15,9 +19,10 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { EventForm } from "../EventForm";
+import { EMPTY_EVENT_FORM_DATA, EventForm } from "../EventForm";
+import { ClearEventDraft, type EventDraft, DraftErrorMessage, ReadEventDraft, SaveEventDraft } from "../EventDraftStorage";
 import type { Coordinates } from "../EventFormBasics";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
 import { api, ApiErrorMessage } from "@/lib/api/client";
@@ -72,6 +77,46 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
   const [generalError, setGeneralError] = useState("");
   /** The event published without its banner, and why the banner upload failed. */
   const [bannerFailure, setBannerFailure] = useState<{ event: Event; message: string } | null>(null);
+  /**
+   * The draft the form starts with, and why it couldn't be read. Read while
+   * rendering: this container only renders in the browser, after the session loads.
+   */
+  const [loaded] = useState(() => {
+    const draft = ReadEventDraft(orgId);
+    if (!draft.ok) return { draft: { data: EMPTY_EVENT_FORM_DATA, step: 0 }, notice: DraftErrorMessage(draft.error) };
+    return { draft: draft.value === null ? { data: EMPTY_EVENT_FORM_DATA, step: 0 } : draft.value, notice: "" };
+  });
+  /** Why the draft can't be read or kept; empty when all is well. */
+  const [draftNotice, setDraftNotice] = useState(loaded.notice);
+  /** The banner as last encoded for the draft, so it isn't encoded again on every keystroke. */
+  const savedBanner = useRef<{ blob: Blob; url: string } | null>(null);
+  /** Counts saves, so an older one finishing late doesn't report over a newer one. */
+  const saveCount = useRef(0);
+  /** Set once the event is created, so no save in flight brings the draft back. */
+  const created = useRef(false);
+
+  const saveDraft = useCallback(async (draft: EventDraft) => {
+    if (created.current) return;
+    saveCount.current += 1;
+    const count = saveCount.current;
+    const saved = await SaveEventDraft(orgId, draft, savedBanner.current);
+    if (count !== saveCount.current) return;
+    if (created.current) {
+      ClearEventDraft(orgId);
+      return;
+    }
+    if (saved.ok) {
+      savedBanner.current = saved.value;
+      setDraftNotice("");
+    } else setDraftNotice(DraftErrorMessage(saved.error));
+  }, [orgId]);
+
+  /** Marks the event as created and drops its draft. */
+  function forgetDraft() {
+    created.current = true;
+    const cleared = ClearEventDraft(orgId);
+    if (!cleared.ok) setDraftNotice(DraftErrorMessage(cleared.error));
+  }
 
   function reloadCatalog() {
     tags.refetch();
@@ -115,6 +160,7 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
       setGeneralError(`Não foi possível publicar o evento. ${ApiErrorMessage(created.error)}`);
       return;
     }
+    forgetDraft();
     if (banner !== null) {
       const uploaded = await api.images.uploadBanner(orgId, created.value.id, banner);
       if (!uploaded.ok) {
@@ -156,16 +202,22 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
   }
 
   return (
-    <EventForm
-      tags={tags.value}
-      linkLabels={linkLabels.value}
-      today={today}
-      busy={busy}
-      generalError={generalError}
-      onSubmit={submit}
-      onCancel={onCancel}
-      onCreateTag={createTag}
-      onLocate={ReadPosition}
-    />
+    <div className="column gap-3">
+      {draftNotice !== "" && <ErrorAlert>{draftNotice}</ErrorAlert>}
+      <EventForm
+        initialData={loaded.draft.data}
+        initialStep={loaded.draft.step}
+        onDraftChange={saveDraft}
+        tags={tags.value}
+        linkLabels={linkLabels.value}
+        today={today}
+        busy={busy}
+        generalError={generalError}
+        onSubmit={submit}
+        onCancel={onCancel}
+        onCreateTag={createTag}
+        onLocate={ReadPosition}
+      />
+    </div>
   );
 }

@@ -43,6 +43,12 @@ export type EventFormProps = {
   busy: boolean;
   /** Why the last attempt to publish failed. */
   generalError: string;
+  /** What the fields start with: {@link EMPTY_EVENT_FORM_DATA} or a saved draft. */
+  initialData: EventFormData;
+  /** Index of the step shown first (into `EVENT_FORM_STEPS`). */
+  initialStep: number;
+  /** Called with the fields and the current step after each change (to keep a draft). */
+  onDraftChange: (draft: { data: EventFormData; step: number }) => void;
   /**
    * Receives the request body once every rule passes, with the cropped banner to upload
    * once the event exists (`null` for none).
@@ -85,27 +91,40 @@ function FieldLabel(path: string): string {
   return names[path];
 }
 
+/** The form with nothing filled in. */
+export const EMPTY_EVENT_FORM_DATA: EventFormData = {
+  title: "",
+  description: "",
+  location: "",
+  latitude: "",
+  longitude: "",
+  days: [{ key: "day-0", date: "", startTime: "", endTime: "" }],
+  tags: [],
+  links: [],
+  banner: null,
+};
+
+/** The first row-key counter not used by any day or link in `data`. */
+function NextRowKey(data: EventFormData): number {
+  const used = [...data.days, ...data.links].flatMap((row) => {
+    const match = /-(\d+)$/.exec(row.key);
+    return match === null ? [] : [Number(match[1])];
+  });
+  return Math.max(0, ...used) + 1;
+}
+
 /** A step-by-step editor that produces a `CreateEventInput`. */
 export function EventForm({
-  tags, linkLabels, today, busy, generalError, onSubmit, onCancel, onCreateTag, onLocate,
+  tags, linkLabels, today, busy, generalError, initialData, initialStep, onDraftChange, onSubmit, onCancel, onCreateTag, onLocate,
 }: EventFormProps) {
   const idPrefix = useId();
-  const nextKey = useRef(1);
+  const nextKey = useRef(NextRowKey(initialData));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
-  const [data, setData] = useState<EventFormData>({
-    title: "",
-    description: "",
-    location: "",
-    latitude: "",
-    longitude: "",
-    days: [{ key: "day-0", date: "", startTime: "", endTime: "" }],
-    tags: [],
-    links: [],
-    banner: null,
-  });
-  const [step, setStep] = useState(0);
+  const [data, setData] = useState<EventFormData>(initialData);
+
+  const [step, setStep] = useState(initialStep);
   const [checkedSteps, setCheckedSteps] = useState<ReadonlySet<number>>(new Set());
   const [showSummary, setShowSummary] = useState(false);
   const focusTarget = useRef<"heading" | "summary" | string | null>(null);
@@ -116,6 +135,10 @@ export function EventForm({
     Object.entries(allErrors).filter(([path]) => checkedSteps.has(StepOfField(path))),
   );
   const isLast = step === EVENT_FORM_STEPS.length - 1;
+
+  useEffect(() => {
+    onDraftChange({ data, step });
+  }, [data, step, onDraftChange]);
 
   useEffect(() => {
     const target = focusTarget.current;

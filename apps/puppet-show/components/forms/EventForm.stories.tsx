@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fireEvent, fn, userEvent, waitFor } from "storybook/test";
 import { Err, Ok, type Result } from "@/lib/result";
 import type { LinkLabel, Tag } from "@/lib/api/schemas";
-import { EventForm } from "./EventForm";
+import { EMPTY_EVENT_FORM_DATA, EventForm } from "./EventForm";
 import { PictureFile } from "@/components/ui/storyImages";
 import type { Coordinates } from "./EventFormBasics";
 
@@ -28,6 +28,9 @@ const meta = {
     today: "2026-10-08",
     busy: false,
     generalError: "",
+    initialData: EMPTY_EVENT_FORM_DATA,
+    initialStep: 0,
+    onDraftChange: fn(),
     onSubmit: fn(),
     onCreateTag: fn(async (name: string): Promise<Result<Tag, string>> => Ok({ id: `tag-${name}`, name, isSystemDefined: false })),
     onLocate: fn(async (): Promise<Result<Coordinates, string>> => Ok({ latitude: -12.2, longitude: -38.97 })),

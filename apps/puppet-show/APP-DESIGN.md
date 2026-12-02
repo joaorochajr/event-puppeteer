@@ -16,7 +16,7 @@ A deployment serves **one Organization**, chosen with `NEXT_PUBLIC_ORG_ID`: it i
   - A QR code to the site.
 - **Event details (`/eventos/[id]`)**: summary, multi-day schedule, map (OpenStreetMap), labeled external links, like, share and report (reason plus optional comment). The author can delete the event and Moderators and above can hide or unhide it.
   - Link preview: title, the Approved banner or, without one, a generated 1200×630 picture from `/eventos/[id]/capa`. Only what the public can see is exposed; anything else answers 404.
-- **Publish an event (`/eventos/novo`)**: the same editor as the dashboard.
+- **Publish an event (`/eventos/novo`)**: the same editor as the dashboard. What was typed is kept as a draft in the browser (one per person and organization) until the event is created; a draft that could not be read, kept or removed shows a notice above the form.
 - **Sign in (`/entrar`)** and **Sign up (`/cadastro`)**: sign-up joins the configured Organization and requires confirming the email. `/login` redirects to `/entrar`, because the API's verification link lands there.
 - **Confirm email (`/auth/verify-email?token=…`)**: where the verification email's link lands, on the app's own domain. The page sends the token to the API at once and says whether the email is confirmed, with a way to the login. An invalid or expired link (or one without a token) explains it and asks for the account's email to send a new link.
 - **Forgot password (`/esqueci-senha`)** and **Reset password (`/redefinir-senha`)**: the link arrives by email, is valid for 1 hour, works once and ends the open sessions.

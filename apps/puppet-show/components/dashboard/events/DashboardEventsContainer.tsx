@@ -59,7 +59,7 @@ function EventsHeader({ onCreate }: { onCreate?: () => void }) {
 
 /** The "Meus Eventos" page. */
 export function DashboardEventsContainer() {
-  const { orgId } = useDashboard();
+  const { user, orgId } = useDashboard();
 
   const client = useQueryClient();
   const events = useLoaded(ownEventListQuery(orgId === null ? "" : orgId), orgId !== null);
@@ -122,6 +122,7 @@ export function DashboardEventsContainer() {
 
       <Drawer isOpen={creating} onClose={() => setCreating(false)} title="Novo evento" width="lg">
         <EventFormContainer
+          userId={user.id}
           orgId={orgId}
           onCancel={() => setCreating(false)}
           onCreated={(event) => {

@@ -40,7 +40,7 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       await LoginAs(page, "member");
       await page.goto(`${WEB}/eventos/novo`);
       await page.getByRole("heading", { name: /Etapa 1 de 3/ }).waitFor();
-      assert.deepEqual(await DraftKeys(page), [`${DRAFT_KEY_PREFIX}${(await State()).orgA.id}`]);
+      assert.deepEqual(await DraftKeys(page), [], "opening the editor saves nothing");
 
       await page.getByLabel("Nome do evento").fill(title);
       await page.getByLabel("Descrição").fill("Mostra de projetos com robôs, drones e oficinas abertas.");
@@ -49,6 +49,10 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       await page.getByRole("heading", { name: /Etapa 2 de 3/ }).waitFor();
       await page.getByLabel("Data", { exact: true }).fill(date);
       await page.getByLabel("Início (opcional)").fill("14:00");
+
+      const keys = await DraftKeys(page);
+      assert.equal(keys.length, 1);
+      assert.ok(keys[0].endsWith(`:${(await State()).orgA.id}`));
 
       await page.reload();
       await page.getByRole("heading", { name: /Etapa 2 de 3/ }).waitFor();
@@ -76,6 +80,23 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       await page.getByRole("heading", { name: /Etapa 1 de 3/ }).waitFor();
       assert.equal(await page.getByLabel("Nome do evento").inputValue(), "");
 
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+
+    test("mantém o aviso de rascunho ilegível enquanto a pessoa preenche", async () => {
+      const { page, context, errors } = await OpenPage(viewport);
+      await LoginAs(page, "member");
+      await page.goto(`${WEB}/eventos/novo`);
+      await page.getByLabel("Nome do evento").fill("Rascunho a corromper");
+      const keys = await DraftKeys(page);
+      assert.equal(keys.length, 1);
+      await page.evaluate((key) => window.localStorage.setItem(key, "{"), keys[0]);
+      await page.reload();
+      await page.getByText(/estava ilegível e foi ignorado/).waitFor();
+      assert.equal(await page.evaluate((key) => window.localStorage.getItem(key), keys[0]), "{", "opening the editor keeps what was stored");
+      await page.getByLabel("Nome do evento").fill("Outro título");
+      assert.ok(await page.getByText(/estava ilegível e foi ignorado/).isVisible());
       assert.deepEqual(errors, []);
       await context.close();
     });

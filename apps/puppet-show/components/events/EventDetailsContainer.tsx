@@ -49,6 +49,11 @@ function CanModerate(user: User | null, orgId: string): boolean {
   return UserOrgId(user) === orgId && (user.role === "Admin" || user.role === "Moderator");
 }
 
+/** Whether `user` may edit and delete an event created by `creatorId`: its creator or a Superadmin. */
+export function CanChangeEvent(user: User | null, creatorId: string): boolean {
+  return user !== null && (user.id === creatorId || user.role === "Superadmin");
+}
+
 /** The likes the details page knows: the server's count plus the viewer's vote. */
 type Likes = { serverCount: number; viewerVoted: boolean; pending: PendingVote | undefined };
 
@@ -144,6 +149,9 @@ export function EventDetailsContainer({ eventId }: EventDetailsContainerProps) {
 
   if (auth.status === "error") return <ErrorAlert className="w-full">{auth.message}</ErrorAlert>;
   if (ready && orgId === null) return <ErrorAlert className="w-full">{MISSING_ORG_MESSAGE}</ErrorAlert>;
+
+  /** Its creator and Superadmins may edit and delete the event. */
+  const canChange = detail !== null && CanChangeEvent(user, detail.creatorId);
 
   const failure = LoadFailure(event.error, event.value, tags, labels, vote, report, viewerId !== null);
   if (failure !== null) {
@@ -304,7 +312,8 @@ export function EventDetailsContainer({ eventId }: EventDetailsContainerProps) {
         likeBusy={IsVoteInFlight(likes.pending)}
         canModerate={CanModerate(user, org)}
         isCreator={viewerId !== null && detail.creatorId === viewerId}
-        canDelete={(viewerId !== null && detail.creatorId === viewerId) || (user !== null && user.role === "Superadmin")}
+        canDelete={canChange}
+        canEdit={canChange}
         reported={reported}
         loginPrompt={loginPrompt}
         loginRedirect={`/eventos/${detail.id}`}

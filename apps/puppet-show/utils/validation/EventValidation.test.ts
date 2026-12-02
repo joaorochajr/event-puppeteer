@@ -5,10 +5,11 @@
  */
 
 import { describe, expect, test } from "vitest";
+import type { Event } from "@/lib/api/schemas";
 import {
   ErrorsOfStep, HasEventErrors, IsHttpUrl, StepOfField, ToCreateEventInput, ValidateBasics,
   ValidateCoordinates, ValidateEvent, ValidateLinks, ValidateNewTag, ValidateSchedule,
-  DAY_DESCRIPTION_MAX, type DayEntryForm, type EventFormData,
+  DAY_DESCRIPTION_MAX, EventToFormData, type DayEntryForm, type EventFormData,
 } from "./EventValidation";
 
 const TODAY = "2026-10-08";
@@ -83,39 +84,39 @@ describe("ValidateCoordinates", () => {
 
 describe("ValidateSchedule", () => {
   test("needs at least one day", () => {
-    expect(ValidateSchedule([], TODAY)).toEqual({ days: expect.any(String) });
+    expect(ValidateSchedule([], TODAY, [])).toEqual({ days: expect.any(String) });
   });
 
   test("date is required and can't be in the past; today is fine", () => {
-    expect(ValidateSchedule([Day("")], TODAY)["days.0.date"]).toMatch(/Escolha/);
-    expect(ValidateSchedule([Day("2026-10-07")], TODAY)["days.0.date"]).toMatch(/anterior/);
-    expect(ValidateSchedule([Day(TODAY)], TODAY)).toEqual({});
+    expect(ValidateSchedule([Day("")], TODAY, [])["days.0.date"]).toMatch(/Escolha/);
+    expect(ValidateSchedule([Day("2026-10-07")], TODAY, [])["days.0.date"]).toMatch(/anterior/);
+    expect(ValidateSchedule([Day(TODAY)], TODAY, [])).toEqual({});
   });
 
   test("times are optional", () => {
-    expect(ValidateSchedule([Day("2026-10-10")], TODAY)).toEqual({});
-    expect(ValidateSchedule([Day("2026-10-10", "09:00")], TODAY)).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10")], TODAY, [])).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "09:00")], TODAY, [])).toEqual({});
   });
 
   test("an end time needs a start time", () => {
-    expect(ValidateSchedule([Day("2026-10-10", "", "10:00")], TODAY)["days.0.endTime"]).toMatch(/início/);
+    expect(ValidateSchedule([Day("2026-10-10", "", "10:00")], TODAY, [])["days.0.endTime"]).toMatch(/início/);
   });
 
   test("end can't be before start; equal is allowed", () => {
-    expect(ValidateSchedule([Day("2026-10-10", "10:00", "09:59")], TODAY)["days.0.endTime"]).toMatch(/antes/);
-    expect(ValidateSchedule([Day("2026-10-10", "10:00", "10:00")], TODAY)).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "10:00", "09:59")], TODAY, [])["days.0.endTime"]).toMatch(/antes/);
+    expect(ValidateSchedule([Day("2026-10-10", "10:00", "10:00")], TODAY, [])).toEqual({});
   });
 
   test("malformed times", () => {
-    const errors = ValidateSchedule([Day("2026-10-10", "25:00", "9h")], TODAY);
+    const errors = ValidateSchedule([Day("2026-10-10", "25:00", "9h")], TODAY, []);
     expect(errors["days.0.startTime"]).toMatch(/HH:MM/);
     expect(errors["days.0.endTime"]).toMatch(/HH:MM/);
   });
 
   test("a day's description is optional and limited in length, ignoring surrounding spaces", () => {
-    expect(ValidateSchedule([Day("2026-10-10", "", "", "Abertura e palestras")], TODAY)).toEqual({});
-    expect(ValidateSchedule([Day("2026-10-10", "", "", ` ${"a".repeat(DAY_DESCRIPTION_MAX)} `)], TODAY)).toEqual({});
-    expect(ValidateSchedule([Day("2026-10-10", "", "", "a".repeat(DAY_DESCRIPTION_MAX + 1))], TODAY)["days.0.description"]).toBeDefined();
+    expect(ValidateSchedule([Day("2026-10-10", "", "", "Abertura e palestras")], TODAY, [])).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "", "", ` ${"a".repeat(DAY_DESCRIPTION_MAX)} `)], TODAY, [])).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "", "", "a".repeat(DAY_DESCRIPTION_MAX + 1))], TODAY, [])["days.0.description"]).toBeDefined();
   });
 
   test("the payload carries a day's trimmed description and leaves out an empty one", () => {
@@ -123,8 +124,13 @@ describe("ValidateSchedule", () => {
     expect(ToCreateEventInput(form).schedule).toEqual([{ date: "2026-10-10" }, { date: "2026-10-11", description: "Oficinas" }]);
   });
 
+  test("a past date the edited event already had stays valid; other past dates don't", () => {
+    expect(ValidateSchedule([Day("2026-10-01"), Day("2026-10-10")], TODAY, ["2026-10-01"])).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-02")], TODAY, ["2026-10-01"])["days.0.date"]).toMatch(/anterior/);
+  });
+
   test("the same date twice is rejected on the repeated row", () => {
-    const errors = ValidateSchedule([Day("2026-10-10"), Day("2026-10-11"), Day("2026-10-10")], TODAY);
+    const errors = ValidateSchedule([Day("2026-10-10"), Day("2026-10-11"), Day("2026-10-10")], TODAY, []);
     expect(errors).toEqual({ "days.2.date": expect.stringMatching(/já está/) });
   });
 });
@@ -160,11 +166,11 @@ describe("IsHttpUrl", () => {
 
 describe("ValidateEvent and steps", () => {
   test("a valid form has no errors", () => {
-    expect(HasEventErrors(ValidateEvent(ValidForm(), TODAY))).toBe(false);
+    expect(HasEventErrors(ValidateEvent(ValidForm(), TODAY, []))).toBe(false);
   });
 
   test("collects errors of every step and splits them by step", () => {
-    const errors = ValidateEvent({ ...ValidForm(), title: "", days: [], links: [{ key: "k", labelId: "", url: "x" }] }, TODAY);
+    const errors = ValidateEvent({ ...ValidForm(), title: "", days: [], links: [{ key: "k", labelId: "", url: "x" }] }, TODAY, []);
     expect(Object.keys(ErrorsOfStep(errors, 0))).toEqual(["title"]);
     expect(Object.keys(ErrorsOfStep(errors, 1))).toEqual(["days"]);
     expect(Object.keys(ErrorsOfStep(errors, 2))).toEqual(["links.0.labelId", "links.0.url"]);
@@ -221,5 +227,55 @@ describe("ToCreateEventInput", () => {
       tags: [{ tagId: "t1", isFreeForm: false }, { tagId: "t2", isFreeForm: true }],
       links: [{ labelId: "l1", url: "https://example.org/inscricao" }],
     });
+  });
+});
+
+describe("EventToFormData", () => {
+  const CATALOG = [
+    { id: "tag-tec", name: "Tecnologia", isSystemDefined: true },
+    { id: "tag-drones", name: "drones", isSystemDefined: false },
+  ];
+  const EVENT: Event = {
+    id: "evt-1", title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: -12.2, longitude: -38.97,
+    creatorId: "u1", organizationId: "org-1", isHidden: false, isDeleted: false, createdAt: "2026-10-01T00:00:00.000Z",
+    schedule: [
+      { eventId: "evt-1", date: "2026-10-12", startTime: "09:00", description: "Oficinas" },
+      { eventId: "evt-1", date: "2026-10-10" },
+    ],
+    tags: [{ eventId: "evt-1", tagId: "tag-tec", isFreeForm: false }, { eventId: "evt-1", tagId: "tag-drones", isFreeForm: true }],
+    links: [{ eventId: "evt-1", labelId: "label-ins", url: "https://example.org/inscricao" }],
+  };
+
+  test("fills every field, days in date order, and saving it unchanged sends the same event", () => {
+    const data = EventToFormData(EVENT, CATALOG);
+    expect(data).toEqual({
+      ok: true,
+      value: {
+        title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: "-12.2", longitude: "-38.97",
+        days: [
+          { key: "day-0", date: "2026-10-10", startTime: "", endTime: "", description: "" },
+          { key: "day-1", date: "2026-10-12", startTime: "09:00", endTime: "", description: "Oficinas" },
+        ],
+        tags: CATALOG,
+        links: [{ key: "link-0", labelId: "label-ins", url: "https://example.org/inscricao" }],
+        banner: null,
+      },
+    });
+    if (!data.ok) return;
+    expect(ToCreateEventInput(data.value)).toEqual({
+      title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: -12.2, longitude: -38.97, isHidden: false,
+      schedule: [{ date: "2026-10-10" }, { date: "2026-10-12", startTime: "09:00", description: "Oficinas" }],
+      tags: [{ tagId: "tag-tec", isFreeForm: false }, { tagId: "tag-drones", isFreeForm: true }],
+      links: [{ labelId: "label-ins", url: "https://example.org/inscricao" }],
+    });
+  });
+
+  test("without coordinates the fields stay empty", () => {
+    const data = EventToFormData({ ...EVENT, latitude: undefined, longitude: undefined }, CATALOG);
+    expect(data.ok && [data.value.latitude, data.value.longitude]).toEqual(["", ""]);
+  });
+
+  test("a tag missing from the catalog is an error", () => {
+    expect(EventToFormData(EVENT, [CATALOG[0]])).toEqual({ ok: false, error: expect.stringMatching(/tag-drones/) });
   });
 });

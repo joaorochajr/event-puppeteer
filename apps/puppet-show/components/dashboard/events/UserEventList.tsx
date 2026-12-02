@@ -2,11 +2,10 @@
  * The person's own events in the managed organization ("Meus Eventos"),
  * including hidden and past ones: a glass panel with the count, a filter by
  * status and one row per event (date tile, title and place, days, status
- * badge, open and delete buttons). In a narrow content column the rows stack
- * into cards.
+ * badge, open, edit and delete buttons). In a narrow content column the rows
+ * stack into cards.
  *
- * Editing isn't offered: the spec blocks event editing (issue #1), so there is
- * no button for it. Vote counts aren't shown because `GET .../events/mine`
+ * Vote counts aren't shown because `GET .../events/mine`
  * doesn't return them, and there is no banner thumbnail because the list
  * doesn't carry it; a date tile takes its place.
  *
@@ -17,7 +16,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MdDeleteOutline, MdEvent, MdOpenInNew } from "react-icons/md";
+import { MdDeleteOutline, MdEdit, MdEvent, MdOpenInNew } from "react-icons/md";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
 import { FromISODate } from "@/utils/date";
 import type { OwnEvent, OwnEventStatus } from "./OwnEvents";
@@ -60,7 +59,7 @@ const MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "
 /** Column widths shared by the header row and each event row. */
 const COL_WHEN = "w-[240px] shrink-0 full-narrow";
 const COL_STATUS = "w-[190px] shrink-0 full-narrow";
-const COL_ACTIONS = "w-[100px] shrink-0 full-narrow";
+const COL_ACTIONS = "w-[140px] shrink-0 full-narrow";
 
 /** One day of the schedule as text, e.g. "10/10/2026, 14:00–16:00". */
 function DayLabel(day: OwnEvent["days"][number]): string {
@@ -170,6 +169,10 @@ export function UserEventList({ state, onDelete, onRetry }: UserEventListProps) 
                   <Link href={`/eventos/${event.id}`} className="button ghost icon-only t2 focus-ring">
                     <MdOpenInNew aria-hidden className="h-[18px] w-[18px]" />
                     <span className="sr-only">Ver página de {event.title}</span>
+                  </Link>
+                  <Link href={`/eventos/${event.id}/editar`} className="button ghost icon-only t2 focus-ring">
+                    <MdEdit aria-hidden className="h-[18px] w-[18px]" />
+                    <span className="sr-only">Editar {event.title}</span>
                   </Link>
                   <button type="button" onClick={() => onDelete(event)} className="button ghost icon-only t2 focus-ring hover:text-[color:var(--bad)]">
                     <MdDeleteOutline aria-hidden className="h-[18px] w-[18px]" />

@@ -145,6 +145,13 @@ export type CreateEventInput = {
   links: Array<{ labelId: string; url: string }>;
 };
 
+/**
+ * Body of `PUT /organizations/:id/events/:eventId`: everything the creator wrote,
+ * replaced as a whole (coordinates left out are removed). Whether it is hidden
+ * belongs to moderation and is not sent.
+ */
+export type UpdateEventInput = Omit<CreateEventInput, "isHidden">;
+
 /** System-wide tag. Only `isSystemDefined` tags are shown publicly; the rest are free-form suggestions. */
 export const TagSchema = z.object({ id: z.string(), name: z.string(), isSystemDefined: z.boolean() });
 export type Tag = z.infer<typeof TagSchema>;

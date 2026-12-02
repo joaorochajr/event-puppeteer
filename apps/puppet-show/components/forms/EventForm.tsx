@@ -1,6 +1,9 @@
 /**
  * The event editor: the one form used to create an event, both in the
- * dashboard (Meus Eventos) and on `/eventos/novo`.
+ * dashboard (Meus Eventos) and on `/eventos/novo`, and to edit one on
+ * `/eventos/<id>/editar`. Editing starts from the event's own data, keeps the
+ * dates it already had valid even once past, and leaves the banner out (it is
+ * changed on the event's page).
  *
  * Three steps (Informações, Programação, Tags, links e banner). Each step's
  * heading reads "Etapa N de 3" above the question it answers, followed by a
@@ -43,15 +46,19 @@ export type EventFormProps = {
   busy: boolean;
   /** Why the last attempt to publish failed. */
   generalError: string;
-  /** What the fields start with: {@link EMPTY_EVENT_FORM_DATA} or a saved draft. */
+  /** Whether the form publishes a new event or saves changes to an existing one. */
+  mode: "create" | "edit";
+  /** Dates the edited event already had: valid even once past. Empty when creating. */
+  keptDates: readonly string[];
+  /** What the fields start with: {@link EMPTY_EVENT_FORM_DATA}, a saved draft or the edited event. */
   initialData: EventFormData;
   /** Index of the step shown first (into `EVENT_FORM_STEPS`). */
   initialStep: number;
-  /** Called with the fields and the current step after each change (to keep a draft). */
-  onDraftChange: (draft: { data: EventFormData; step: number }) => void;
+  /** Called with the fields and the current step after each change (to keep a draft); left out when no draft is kept. */
+  onDraftChange?: (draft: { data: EventFormData; step: number }) => void;
   /**
    * Receives the request body once every rule passes, with the cropped banner to upload
-   * once the event exists (`null` for none).
+   * once the event exists (`null` for none, and always `null` when editing).
    */
   onSubmit: (input: CreateEventInput, banner: Blob | null) => void;
   /** Shows a "Cancelar" button on the first step when given. */
@@ -113,10 +120,17 @@ function NextRowKey(data: EventFormData): number {
   return Math.max(0, ...used) + 1;
 }
 
+/** What the submit button and the error summary say in each mode. */
+const MODE_TEXT = {
+  create: { submit: "Publicar evento", busy: "Publicando...", summary: "publicar" },
+  edit: { submit: "Salvar alterações", busy: "Salvando...", summary: "salvar" },
+} as const;
+
 /** A step-by-step editor that produces a `CreateEventInput`. */
 export function EventForm({
-  tags, linkLabels, today, busy, generalError, initialData, initialStep, onDraftChange, onSubmit, onCancel, onCreateTag, onLocate,
+  mode, keptDates, tags, linkLabels, today, busy, generalError, initialData, initialStep, onDraftChange, onSubmit, onCancel, onCreateTag, onLocate,
 }: EventFormProps) {
+  const modeText = MODE_TEXT[mode];
   const idPrefix = useId();
   const nextKey = useRef(NextRowKey(initialData));
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -130,14 +144,14 @@ export function EventForm({
   const focusTarget = useRef<"heading" | "summary" | string | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
 
-  const allErrors = ValidateEvent(data, today);
+  const allErrors = ValidateEvent(data, today, keptDates);
   const shownErrors: EventFormErrors = Object.fromEntries(
     Object.entries(allErrors).filter(([path]) => checkedSteps.has(StepOfField(path))),
   );
   const isLast = step === EVENT_FORM_STEPS.length - 1;
 
   useEffect(() => {
-    onDraftChange({ data, step });
+    onDraftChange?.({ data, step });
   }, [data, step, onDraftChange]);
 
   useEffect(() => {
@@ -194,7 +208,7 @@ export function EventForm({
       return;
     }
     setShowSummary(false);
-    onSubmit(ToCreateEventInput(data), data.banner);
+    onSubmit(ToCreateEventInput(data), mode === "edit" ? null : data.banner);
   }
 
   function jumpToField(path: string) {
@@ -238,7 +252,7 @@ export function EventForm({
 
         {showSummary && HasEventErrors(allErrors) && (
           <div ref={summaryRef} tabIndex={-1} role="alert" className="notice n-bad flex-col items-stretch gap-2 outline-none focus-visible:ring-2 focus-visible:ring-danger">
-            <h2 className="text-sm font-semibold">Corrija {summaryEntries.length === 1 ? "o campo" : `os ${summaryEntries.length} campos`} abaixo antes de publicar:</h2>
+            <h2 className="text-sm font-semibold">Corrija {summaryEntries.length === 1 ? "o campo" : `os ${summaryEntries.length} campos`} abaixo antes de {modeText.summary}:</h2>
             <ul className="column gap-0.5 text-sm">
               {summaryEntries.map(([path, message]) => (
                 <li key={path}>
@@ -277,6 +291,7 @@ export function EventForm({
             onChange={change}
             onAddLink={() => change({ links: [...data.links, { key: newKey("link"), labelId: "", url: "" }] })}
             onCreateTag={onCreateTag}
+            bannerEditable={mode === "create"}
           />
         )}
       </section>
@@ -296,7 +311,7 @@ export function EventForm({
           <span />
         )}
         <button type="submit" disabled={busy} className="button main min-h-12 px-[22px] text-[15px]">
-          {isLast ? (busy ? "Publicando..." : "Publicar evento") : "Avançar"}
+          {isLast ? (busy ? modeText.busy : modeText.submit) : "Avançar"}
           <MdArrowForward aria-hidden className="h-[18px] w-[18px]" />
         </button>
       </div>

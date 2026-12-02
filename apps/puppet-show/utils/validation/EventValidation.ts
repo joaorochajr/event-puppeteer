@@ -3,17 +3,20 @@
  *
  * Everything here is pure: the editor validates with {@link ValidateEvent} and
  * builds the request body with {@link ToCreateEventInput}. Rules follow the spec
- * and the API (an end time needs a start time; dates can't be in the past).
+ * and the API (an end time needs a start time; dates can't be in the past,
+ * except the ones an edited event already had). {@link EventToFormData} fills
+ * the editor with an existing event, to edit it.
  *
  * Errors are keyed by field path so each message can sit next to its control:
  * `title`, `description`, `location`, `latitude`, `longitude`,
- * `days` (the schedule as a whole), `days.<i>.date|startTime|endTime`,
+ * `days` (the schedule as a whole), `days.<i>.date|startTime|endTime|description`,
  * `links.<i>.labelId|url`, and `newTag` (the free-form tag field).
  *
  * @module
  */
 
-import type { CreateEventInput, Tag } from "@/lib/api/schemas";
+import type { CreateEventInput, Event, Tag } from "@/lib/api/schemas";
+import { Err, Ok, type Result } from "@/lib/result";
 
 /** One day of the schedule as typed in the form. Empty strings mean "not filled". */
 export type DayEntryForm = {
@@ -144,8 +147,10 @@ export function ValidateCoordinates(data: Pick<EventFormData, "latitude" | "long
  * earlier than it; the same date can't appear twice.
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil), passed in to keep this pure.
+ * @param keptDates - Dates an edited event already had: they stay valid once past,
+ *   so an event under way can still be edited. Empty when creating.
  */
-export function ValidateSchedule(days: DayEntryForm[], today: string): EventFormErrors {
+export function ValidateSchedule(days: DayEntryForm[], today: string, keptDates: readonly string[]): EventFormErrors {
   const errors: EventFormErrors = {};
 
   if (days.length === 0) {
@@ -159,7 +164,7 @@ export function ValidateSchedule(days: DayEntryForm[], today: string): EventForm
     const at = `days.${index}`;
 
     if (!DATE.test(day.date)) errors[`${at}.date`] = "Escolha a data.";
-    else if (day.date < today) errors[`${at}.date`] = "A data não pode ser anterior a hoje.";
+    else if (day.date < today && !keptDates.includes(day.date)) errors[`${at}.date`] = "A data não pode ser anterior a hoje.";
     else if (seen.has(day.date)) errors[`${at}.date`] = "Esta data já está na programação.";
     seen.add(day.date);
 
@@ -208,11 +213,11 @@ export function ValidateNewTag(name: string): EventFormErrors {
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil).
  */
-export function ValidateEvent(data: EventFormData, today: string): EventFormErrors {
+export function ValidateEvent(data: EventFormData, today: string, keptDates: readonly string[]): EventFormErrors {
   return {
     ...ValidateBasics(data),
     ...ValidateCoordinates(data),
-    ...ValidateSchedule(data.days, today),
+    ...ValidateSchedule(data.days, today, keptDates),
     ...ValidateLinks(data.links),
   };
 }
@@ -253,4 +258,38 @@ export function ToCreateEventInput(data: EventFormData): CreateEventInput {
     tags: data.tags.map((tag) => ({ tagId: tag.id, isFreeForm: !tag.isSystemDefined })),
     links: data.links.map((link) => ({ labelId: link.labelId, url: link.url.trim() })),
   };
+}
+
+/**
+ * The editor filled with `event`, to edit it: days in date order, tags resolved
+ * from `catalog` (`GET /tags`, free-form ones included) and no banner (it is
+ * changed on the event's page). Row keys are `day-<i>` and `link-<i>`.
+ * The error says which tag is missing from the catalog.
+ */
+export function EventToFormData(event: Event, catalog: Tag[]): Result<EventFormData, string> {
+  const tags: Tag[] = [];
+  for (const { tagId } of event.tags) {
+    const tag = catalog.find((known) => known.id === tagId);
+    if (tag === undefined) return Err(`A tag ${tagId} do evento não está na lista de tags.`);
+    tags.push(tag);
+  }
+  return Ok({
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    latitude: event.latitude === undefined ? "" : String(event.latitude),
+    longitude: event.longitude === undefined ? "" : String(event.longitude),
+    days: [...event.schedule]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((day, index) => ({
+        key: `day-${index}`,
+        date: day.date,
+        startTime: day.startTime ?? "",
+        endTime: day.endTime ?? "",
+        description: day.description ?? "",
+      })),
+    tags,
+    links: event.links.map((link, index) => ({ key: `link-${index}`, labelId: link.labelId, url: link.url })),
+    banner: null,
+  });
 }

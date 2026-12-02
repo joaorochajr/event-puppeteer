@@ -14,6 +14,8 @@ export type ScheduleDay = {
   date: string;
   startTime?: string;
   endTime?: string;
+  /** What happens on this day, when the organizer wrote it. */
+  description?: string;
 };
 
 /** Short Portuguese month names, January first. */

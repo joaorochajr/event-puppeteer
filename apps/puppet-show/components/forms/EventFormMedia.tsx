@@ -48,11 +48,16 @@ export type EventFormMediaProps = {
    * error is a message for the person.
    */
   onCreateTag: (name: string) => Promise<Result<Tag, string>>;
+  /**
+   * Whether the banner can be picked here (creating). When editing, a note
+   * says the banner is changed on the event's page.
+   */
+  bannerEditable: boolean;
 };
 
 /** Tags, links and banner. */
 export function EventFormMedia({
-  idPrefix, data, errors, disabled, tags, linkLabels, onChange, onAddLink, onCreateTag,
+  idPrefix, data, errors, disabled, tags, linkLabels, onChange, onAddLink, onCreateTag, bannerEditable,
 }: EventFormMediaProps) {
   const [newTag, setNewTag] = useState("");
   const [newTagError, setNewTagError] = useState("");
@@ -246,7 +251,9 @@ export function EventFormMedia({
         <legend className={LEGEND}>
           Banner <span className="font-normal text-fg-3">(opcional)</span>
         </legend>
-        {data.banner === null ? (
+        {!bannerEditable ? (
+          <p className={FIELD_HINT}>O banner é trocado na página do evento, por quem o criou, em “Trocar ou remover o banner”.</p>
+        ) : data.banner === null ? (
           <ImageCropper rules={BANNER_RULES} purpose="banner do evento" disabled={disabled} onCropped={(banner) => onChange({ banner })} />
         ) : (
           <div className="column gap-2.5">

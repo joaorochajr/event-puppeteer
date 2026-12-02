@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Drawer } from "@/components/ui/Drawer";
 import { StatusMessage } from "@/components/ui/Feedback";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { FeedOrgId } from "@/hooks/useEvents";
 import { api, ApiErrorMessage } from "@/lib/api/client";
 import { Freshness } from "@/lib/query/options";
 import { LoadedQuery } from "@/lib/query/loaded";
@@ -59,7 +60,7 @@ function EventsHeader({ onCreate }: { onCreate?: () => void }) {
 
 /** The "Meus Eventos" page. */
 export function DashboardEventsContainer() {
-  const { orgId } = useDashboard();
+  const { user, orgId } = useDashboard();
 
   const client = useQueryClient();
   const events = useLoaded(ownEventListQuery(orgId === null ? "" : orgId), orgId !== null);
@@ -108,6 +109,7 @@ export function DashboardEventsContainer() {
 
       <UserEventList
         state={state}
+        orgId={orgId === FeedOrgId(user) ? null : orgId}
         onDelete={(event) => { setNotice(""); setDeleteError(""); setDeleting(event); }}
         onRetry={events.reload}
       />
@@ -122,6 +124,7 @@ export function DashboardEventsContainer() {
 
       <Drawer isOpen={creating} onClose={() => setCreating(false)} title="Novo evento" width="lg">
         <EventFormContainer
+          userId={user.id}
           orgId={orgId}
           onCancel={() => setCreating(false)}
           onCreated={(event) => {

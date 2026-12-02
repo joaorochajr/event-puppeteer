@@ -12,7 +12,7 @@ import { HasHorizontalScroll, type ViewportName } from "../support.ts";
 
 /** Sections each role sees, in navigation order. */
 export const SECTIONS = {
-  global: ["Organizações", "Dispositivos Órfãos", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem"],
+  global: ["Organizações", "Dispositivos Órfãos", "Todos os Usuários", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem"],
   admin: ["Meus Eventos", "Denúncias", "Imagens em Revisão", "Usuários Banidos", "Tags Sugeridas", "Auditoria", "Usuários", "Dispositivos", "Configurações"],
   moderator: ["Meus Eventos", "Denúncias", "Imagens em Revisão", "Usuários Banidos", "Tags Sugeridas"],
   member: ["Meus Eventos"],

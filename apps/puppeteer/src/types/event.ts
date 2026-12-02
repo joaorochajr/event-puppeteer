@@ -1,11 +1,16 @@
 import { t, type Static } from 'elysia';
 import { ImageViewSchema } from './image.ts';
 
+/** Longest text a schedule day can carry. */
+export const DAY_DESCRIPTION_MAX = 1000;
+
 export const DayEntrySchema = t.Object({
   eventId: t.String(),
   date: t.String({ format: 'date' }), // e.g., '2023-10-01'
   startTime: t.Optional(t.String()), // e.g., '14:00'
-  endTime: t.Optional(t.String()) // e.g., '16:00'
+  endTime: t.Optional(t.String()), // e.g., '16:00'
+  /** What happens on this day, as the organizer wrote it. */
+  description: t.Optional(t.String({ minLength: 1, maxLength: DAY_DESCRIPTION_MAX }))
 });
 export type DayEntry = Static<typeof DayEntrySchema>;
 
@@ -51,7 +56,8 @@ export const CreateEventBody = t.Object({
   schedule: t.Array(t.Object({
     date: t.String({ format: 'date' }),
     startTime: t.Optional(t.String()),
-    endTime: t.Optional(t.String())
+    endTime: t.Optional(t.String()),
+    description: t.Optional(t.String({ minLength: 1, maxLength: DAY_DESCRIPTION_MAX }))
   }), { minItems: 1 }), // at least one day entry required
   tags: t.Array(t.Object({
     tagId: t.String(),
@@ -63,6 +69,26 @@ export const CreateEventBody = t.Object({
   }))
 });
 export type CreateEventInput = Static<typeof CreateEventBody>;
+
+/**
+ * Body of an Event edit: everything its creator wrote, replaced as a whole.
+ * Leaving out the coordinates removes them. Whether it is hidden belongs to
+ * moderation, so it is not part of an edit.
+ */
+export const UpdateEventBody = t.Omit(CreateEventBody, ['isHidden']);
+export type UpdateEventInput = Static<typeof UpdateEventBody>;
+
+/**
+ * Body of an Event edit as sent: the new content, and in `expected` the content the
+ * editor was opened with, so an edit never undoes one it has not seen.
+ */
+export const EditEventBody = t.Object({ ...UpdateEventBody.properties, expected: UpdateEventBody });
+export type EditEventInput = Static<typeof EditEventBody>;
+
+/** What an edit replaces in a stored Event; `coordinates: null` removes them. */
+export type EventContent = Pick<Event, 'title' | 'description' | 'location' | 'schedule' | 'tags' | 'links'> & {
+  coordinates: { latitude: number; longitude: number } | null;
+};
 
 /**
  * An Event as one viewer sees it: with its banner Image resolved for that viewer

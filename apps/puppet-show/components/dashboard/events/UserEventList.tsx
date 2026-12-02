@@ -2,11 +2,10 @@
  * The person's own events in the managed organization ("Meus Eventos"),
  * including hidden and past ones: a glass panel with the count, a filter by
  * status and one row per event (date tile, title and place, days, status
- * badge, open and delete buttons). In a narrow content column the rows stack
- * into cards.
+ * badge, open, edit and delete buttons). In a narrow content column the rows
+ * stack into cards.
  *
- * Editing isn't offered: the spec blocks event editing (issue #1), so there is
- * no button for it. Vote counts aren't shown because `GET .../events/mine`
+ * Vote counts aren't shown because `GET .../events/mine`
  * doesn't return them, and there is no banner thumbnail because the list
  * doesn't carry it; a date tile takes its place.
  *
@@ -17,8 +16,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MdDeleteOutline, MdEvent, MdOpenInNew } from "react-icons/md";
+import { MdDeleteOutline, MdEdit, MdEvent, MdOpenInNew } from "react-icons/md";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
+import { EventEditPath, EventPath } from "@/lib/eventPath";
 import { FromISODate } from "@/utils/date";
 import type { OwnEvent, OwnEventStatus } from "./OwnEvents";
 
@@ -31,6 +31,8 @@ export type UserEventListState =
 /** Props of {@link UserEventList}. */
 export type UserEventListProps = {
   state: UserEventListState;
+  /** The events' organization when it isn't the viewer's feed organization; `null` otherwise. */
+  orgId: string | null;
   /** Asks to delete an event (the caller confirms first). */
   onDelete: (event: OwnEvent) => void;
   /** Loads the list again after an error. */
@@ -60,7 +62,7 @@ const MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "
 /** Column widths shared by the header row and each event row. */
 const COL_WHEN = "w-[240px] shrink-0 full-narrow";
 const COL_STATUS = "w-[190px] shrink-0 full-narrow";
-const COL_ACTIONS = "w-[100px] shrink-0 full-narrow";
+const COL_ACTIONS = "w-[140px] shrink-0 full-narrow";
 
 /** One day of the schedule as text, e.g. "10/10/2026, 14:00–16:00". */
 function DayLabel(day: OwnEvent["days"][number]): string {
@@ -92,7 +94,7 @@ function CountLabel(count: number): string {
 }
 
 /** List of own events with loading, error and empty states. */
-export function UserEventList({ state, onDelete, onRetry }: UserEventListProps) {
+export function UserEventList({ state, orgId, onDelete, onRetry }: UserEventListProps) {
   const [filter, setFilter] = useState<Filter>("all");
 
   if (state.status === "loading") return <LoadingMessage>Carregando seus eventos...</LoadingMessage>;
@@ -167,9 +169,13 @@ export function UserEventList({ state, onDelete, onRetry }: UserEventListProps) 
                 </div>
 
                 <div className={`${COL_ACTIONS} flex justify-end gap-0.5`}>
-                  <Link href={`/eventos/${event.id}`} className="button ghost icon-only t2 focus-ring">
+                  <Link href={EventPath({ id: event.id, orgId })} className="button ghost icon-only t2 focus-ring">
                     <MdOpenInNew aria-hidden className="h-[18px] w-[18px]" />
                     <span className="sr-only">Ver página de {event.title}</span>
+                  </Link>
+                  <Link href={EventEditPath({ id: event.id, orgId })} className="button ghost icon-only t2 focus-ring">
+                    <MdEdit aria-hidden className="h-[18px] w-[18px]" />
+                    <span className="sr-only">Editar {event.title}</span>
                   </Link>
                   <button type="button" onClick={() => onDelete(event)} className="button ghost icon-only t2 focus-ring hover:text-[color:var(--bad)]">
                     <MdDeleteOutline aria-hidden className="h-[18px] w-[18px]" />

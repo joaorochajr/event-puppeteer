@@ -36,7 +36,7 @@ describe("AccessibleSections", () => {
 
   test("a Superadmin in the global context sees only the global sections", () => {
     expect(Labels("Superadmin", null)).toEqual([
-      "Organizações", "Dispositivos Órfãos", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem",
+      "Organizações", "Todos os Usuários", "Dispositivos Órfãos", "Tags Globais", "Links Globais", "Imagens Escalonadas", "Política de Triagem",
     ]);
   });
 });
@@ -56,6 +56,9 @@ describe("CanAccess / SectionDenialFor", () => {
     ["images", "Moderator", ORG, null],
     ["global-images", "Superadmin", null, null],
     ["global-screening", "Admin", ORG, "role"],
+    ["global-users", "Admin", ORG, "role"],
+    ["global-users", "Superadmin", ORG, "needs-global"],
+    ["global-users", "Superadmin", null, null],
   ];
 
   test.each(cases)("%s for %s in %s → %s", (section, role, orgId, denial) => {

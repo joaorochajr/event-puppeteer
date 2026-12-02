@@ -15,7 +15,7 @@ const EVENT: EventDetail = {
   banner: null,
   isHidden: false,
   schedule: [
-    { date: "2026-10-15", startTime: "08:00", endTime: "12:00" },
+    { date: "2026-10-15", startTime: "08:00", endTime: "12:00", description: "Abertura no auditório e palestras sobre robótica." },
     { date: "2026-10-16" },
     { date: "2026-10-17", startTime: "19:00" },
   ],
@@ -39,6 +39,7 @@ const meta = {
     canModerate: false,
     isCreator: false,
     canDelete: false,
+    editHref: null,
     reported: false,
     loginPrompt: null,
     loginRedirect: "/eventos/evt-1",
@@ -60,16 +61,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A member: schedule day by day, links as buttons, like, share and report. */
+/** A member: schedule day by day (with what happens on the first day), links as buttons, like, share and report. */
 export const Member: Story = {
   play: async ({ canvas, args }) => {
     await expect(canvas.getByRole("heading", { level: 1, name: "Semana de Tecnologia" })).toBeInTheDocument();
     await expect(canvas.getByText("08:00 – 12:00")).toBeInTheDocument();
+    await expect(canvas.getByText("Abertura no auditório e palestras sobre robótica.")).toBeInTheDocument();
     await expect(canvas.getByText("Dia todo")).toBeInTheDocument();
     await expect(canvas.getByText("A partir das 19:00")).toBeInTheDocument();
     await expect(canvas.getByRole("link", { name: /Inscrição/ })).toHaveAttribute("href", "https://example.org/inscricao");
     await expect(canvas.queryByRole("button", { name: /Ocultar/ })).toBeNull();
     await expect(canvas.queryByRole("button", { name: /Excluir/ })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Editar evento" })).toBeNull();
 
     await userEvent.click(canvas.getByRole("button", { name: /Curtir/ }));
     await expect(args.onToggleLike).toHaveBeenCalled();
@@ -108,20 +111,22 @@ export const PendingBanner: Story = {
   },
 };
 
-/** The creator: "Excluir", no report. */
+/** The creator: "Editar evento" heads the page, "Excluir", no report. */
 export const Creator: Story = {
-  args: { isCreator: true, canDelete: true },
+  args: { isCreator: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar` },
   play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole("link", { name: "Editar evento" })).toHaveAttribute("href", "/eventos/evt-1/editar");
     await expect(canvas.queryByRole("button", { name: "Denunciar" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Excluir" }));
     await expect(args.onDelete).toHaveBeenCalled();
   },
 };
 
-/** A Superadmin who did not create the event: "Excluir" and "Denunciar" both show. */
+/** A Superadmin who did not create the event: "Editar evento", "Excluir" and "Denunciar" all show. */
 export const SuperadminNotCreator: Story = {
-  args: { canModerate: true, canDelete: true },
+  args: { canModerate: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar` },
   play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole("link", { name: "Editar evento" })).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Denunciar" })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Excluir" }));
     await expect(args.onDelete).toHaveBeenCalled();
@@ -130,7 +135,7 @@ export const SuperadminNotCreator: Story = {
 
 /** The creator of an event with a banner can remove it, or pick another one to crop. */
 export const CreatorWithBanner: Story = {
-  args: { isCreator: true, canDelete: true, event: { ...EVENT, banner: APPROVED_BANNER } },
+  args: { isCreator: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar`, event: { ...EVENT, banner: APPROVED_BANNER } },
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByText("Trocar ou remover o banner"));
     await expect(canvas.getByLabelText("Escolher imagem para o banner do evento")).toBeInTheDocument();
@@ -197,5 +202,29 @@ export const NoticeAndUnknownLabel: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("status")).toHaveTextContent("Link do evento copiado");
     await expect(canvas.getByRole("link", { name: /https:\/\/example.org\/x/ })).toBeInTheDocument();
+  },
+};
+
+/** A full-day program written by the organizer: long text with line breaks and a long unbroken address wraps inside its day. */
+export const LongDayDescriptions: Story = {
+  args: {
+    event: {
+      ...EVENT,
+      schedule: [
+        {
+          date: "2026-10-15",
+          startTime: "08:00",
+          endTime: "18:00",
+          description:
+            "08:00 Credenciamento no hall do Módulo 2.\n09:00 Abertura oficial com a reitoria e apresentação da programação da semana.\n10:00 Palestra “Robótica educacional no interior da Bahia”, com estudantes e professores das escolas parceiras.\n12:00 Intervalo para almoço (o restaurante universitário abre para visitantes).\n14:00 Minicursos simultâneos: Arduino para iniciantes, introdução a Python, impressão 3D e desenho de placas.\n16:30 Roda de conversa sobre carreira em tecnologia, com egressos que hoje trabalham na região.\n18:00 Encerramento do dia.\nMateriais: https://example.org/semana-de-tecnologia/materiais-dos-minicursos-e-apresentacoes-completas",
+        },
+        { date: "2026-10-16", description: "Hackathon o dia todo. Traga seu notebook e carregador; haverá lanche." },
+        { date: "2026-10-17", startTime: "19:00" },
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Credenciamento no hall/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Hackathon o dia todo/)).toBeInTheDocument();
   },
 };

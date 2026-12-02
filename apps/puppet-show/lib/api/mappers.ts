@@ -26,12 +26,13 @@ export function PublicTags(event: Pick<Event, "tags">, catalog: readonly Tag[]):
   return tags;
 }
 
-/** Only the date and times of each day, in calendar order. */
+/** The date, times and description of each day, in calendar order. */
 function Schedule(event: Pick<Event, "schedule">): ScheduleDay[] {
-  return SortedDays(event.schedule).map(({ date, startTime, endTime }) => ({
+  return SortedDays(event.schedule).map(({ date, startTime, endTime, description }) => ({
     date,
     ...(startTime !== undefined ? { startTime } : {}),
     ...(endTime !== undefined ? { endTime } : {}),
+    ...(description !== undefined ? { description } : {}),
   }));
 }
 

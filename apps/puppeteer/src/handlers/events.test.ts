@@ -45,7 +45,7 @@ test('Event Handlers', async (t) => {
       isHidden: false,
       schedule: [
         { date: '2100-10-01', startTime: '10:00', endTime: '12:00' },
-        { date: '2100-10-02', startTime: '14:00', endTime: '18:00' }
+        { date: '2100-10-02', startTime: '14:00', endTime: '18:00', description: 'Oficinas e encerramento' }
       ],
       tags: [],
       links: []
@@ -53,6 +53,8 @@ test('Event Handlers', async (t) => {
 
     assert.equal(event.schedule.length, 2);
     assert.equal(event.schedule[1]?.startTime, '14:00');
+    assert.equal(event.schedule[0]?.description, undefined);
+    assert.equal(event.schedule[1]?.description, 'Oficinas e encerramento');
   });
 
   await t.test('DayEntry with end time but no start time is rejected', async () => {

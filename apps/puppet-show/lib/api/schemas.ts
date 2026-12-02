@@ -40,6 +40,35 @@ export const UserSchema = z.union([SuperadminUserSchema, OrgUserSchema]);
 export type User = z.infer<typeof UserSchema>;
 export type OrgUser = z.infer<typeof OrgUserSchema>;
 
+/** What the system-wide listing (`GET /users`) adds to a user: the account's state. */
+const accountFields = {
+  /** Whether the person confirmed their email address. */
+  emailVerified: z.boolean(),
+  /** When the account was created (ISO instant). */
+  createdAt: z.string(),
+  /** Last authenticated request (ISO instant, accurate to one hour); `null` when there was none. */
+  lastSeenAt: z.string().nullable(),
+};
+
+/** One person in the system-wide listing (Superadmin only). */
+export const UserAccountSchema = z.union([
+  SuperadminUserSchema.extend(accountFields),
+  OrgUserSchema.extend(accountFields),
+]);
+export type UserAccount = z.infer<typeof UserAccountSchema>;
+
+/** A page of the system-wide listing: `total` counts every match, across pages. */
+export const UserAccountPageSchema = z.object({
+  items: UserAccountSchema.array(),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type UserAccountPage = z.infer<typeof UserAccountPageSchema>;
+
+/** What the listing of every user is asked for (`GET /users`). */
+export type UserAccountFilter = { page: number; pageSize: number; search?: string; role?: UserRole };
+
 /** The organization a user belongs to, or `null` for a Superadmin. */
 export function UserOrgId(user: User): string | null {
   return user.role === "Superadmin" ? null : user.organizationId;
@@ -93,6 +122,8 @@ export const DayEntrySchema = z.object({
   date: z.string(),
   startTime: z.string().optional(),
   endTime: z.string().optional(),
+  /** What happens on this day, when the organizer wrote it. */
+  description: z.string().optional(),
 });
 export type DayEntry = z.infer<typeof DayEntrySchema>;
 
@@ -138,10 +169,20 @@ export type CreateEventInput = {
   latitude?: number;
   longitude?: number;
   isHidden: boolean;
-  schedule: Array<{ date: string; startTime?: string; endTime?: string }>;
+  schedule: Array<{ date: string; startTime?: string; endTime?: string; description?: string }>;
   tags: Array<{ tagId: string; isFreeForm: boolean }>;
   links: Array<{ labelId: string; url: string }>;
 };
+
+/**
+ * Body of `PUT /organizations/:id/events/:eventId`: everything the creator wrote,
+ * replaced as a whole (coordinates left out are removed). Whether it is hidden
+ * belongs to moderation and is not sent.
+ */
+export type UpdateEventInput = Omit<CreateEventInput, "isHidden">;
+
+/** An edit as sent; `expected` is the content the editor was opened with (409 when the event no longer says it). */
+export type EditEventInput = UpdateEventInput & { expected: UpdateEventInput };
 
 /** System-wide tag. Only `isSystemDefined` tags are shown publicly; the rest are free-form suggestions. */
 export const TagSchema = z.object({ id: z.string(), name: z.string(), isSystemDefined: z.boolean() });

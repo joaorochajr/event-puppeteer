@@ -110,6 +110,7 @@ flowchart LR
 | Health | `GET /health` |
 | Auth | `/auth/*`: register, login, `me`, email verification, password reset |
 | Organizations | `/organizations`, `/organizations/:id`, `/:id/feed`, `/:id/logo`, `/:id/users`, `/:id/reports`, `/:id/shadow-bans`, `/:id/audit`, `/:id/image-reviews` |
+| Users (Superadmin) | `/users`: every User of the system, with search, role filter and pages |
 | Events | `/organizations/:id/events`, `/:eventId`, `/mine`, `/:eventId/banner`, `/vote`, `/report`, `/hide`, `/unhide` |
 | Catalog | `/tags` (and `/:tagId/promote`), `/link-labels` |
 | Images | `/image-reviews/escalated`, `/image-reviews/:imageId/approve\|reject`, `/screening-policy` |

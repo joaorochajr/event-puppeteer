@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { AppIO } from '../io/index.ts';
-import type { ChangeRoleInput, User } from '../types/user.ts';
+import type { ChangeRoleInput, ListUsersInput, User, UserAccountPage } from '../types/user.ts';
+import { normalizeName } from '../utils/normalize.ts';
 import { organizationOf } from '../types/user.ts';
 import { hasAtLeastRole } from '../utils/roles.ts';
 
 /**
- * Resolves the logged-in User from the request's session.
+ * Resolves the logged-in User from the request's session, and records the request as
+ * the User's last access (written at most once an hour, alongside the lookup).
  * @throws UNAUTHORIZED without a valid session, or when the User is unknown or removed
  * (checked even though removal also ends their sessions).
  */
 export async function requireAuth(request: Request, io: AppIO): Promise<User> {
   const userId = await io.auth.getSessionUserId(request);
   if (!userId) throw new Error('UNAUTHORIZED');
-  const user = await io.userRepo.getById(userId);
+  const [user] = await Promise.all([io.userRepo.getById(userId), io.userRepo.recordSeen(userId, new Date())]);
   if (!user) throw new Error('UNAUTHORIZED');
   return user;
 }
@@ -105,4 +107,26 @@ export async function removeUserHandler(request: Request, orgId: string, userId:
     details: { deletedEvents },
     createdAt: removedAt.toISOString()
   });
+}
+
+/**
+ * Lists every User of the system, Superadmins included, whatever their Organization:
+ * one page, with whether each confirmed their email and when they last made an
+ * authenticated request. Removed Users are left out. Superadmin only.
+ * The search is normalized like stored names (accents and case ignored); blank means none.
+ * @throws UNAUTHORIZED without a valid session.
+ * @throws FORBIDDEN when the actor is not a Superadmin.
+ */
+export async function listAllUsersHandler(request: Request, query: ListUsersInput, io: AppIO): Promise<UserAccountPage> {
+  const actor = await requireAuth(request, io);
+  if (actor.role !== 'Superadmin') throw new Error('FORBIDDEN');
+
+  const search = query.search === undefined ? '' : normalizeName(query.search.trim());
+  const { items, total } = await io.userRepo.listAccounts({
+    ...(search === '' ? {} : { search }),
+    ...(query.role === undefined ? {} : { role: query.role }),
+    offset: (query.page - 1) * query.pageSize,
+    limit: query.pageSize
+  });
+  return { items, total, page: query.page, pageSize: query.pageSize };
 }

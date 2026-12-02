@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { NavbarContainer } from "@/components/navbar/containers/NavbarContainer";
+import { SiteFooter } from "@/components/footer/SiteFooter";
 import { ThemeSync } from "@/components/ui/theme-toggle";
 import { QueryProvider } from "@/lib/query/QueryProvider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme/theme";
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Every page: skip link, top bar (hidden on the TV display) and the page itself.
+ * Every page: skip link, top bar and footer (both hidden on the TV display) and the page itself.
  * `data-theme` and `--org` are set by an inline script before the first paint,
  * so React is told not to warn about the attributes differing from the server.
  */
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
           <div id="conteudo" tabIndex={-1} className="flex-1 flex flex-col outline-none">
             {children}
+            <SiteFooter />
           </div>
         </QueryProvider>
       </body>

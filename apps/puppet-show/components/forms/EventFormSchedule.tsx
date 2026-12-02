@@ -1,6 +1,7 @@
 /**
  * Step 2 of the event editor: the days the event happens on, each with an
- * optional start and end time, in its own box (outlined in red while one of
+ * optional start and end time and an optional text about what happens that
+ * day, in its own box (outlined in red while one of
  * its fields is wrong). Below the days, a preview of the event's line in the
  * mural (date badge, title, weekday, times and how many days).
  *
@@ -11,7 +12,7 @@
 
 import { MdAdd, MdDeleteOutline } from "react-icons/md";
 import { DateBadge, MultiDayLabel, SortedDays, TimeRange, type ScheduleDay } from "@/domain/schedule";
-import type { DayEntryForm, EventFormErrors } from "@/utils/validation/EventValidation";
+import { DAY_DESCRIPTION_MAX, type DayEntryForm, type EventFormErrors } from "@/utils/validation/EventValidation";
 import {
   FIELD, FIELD_BOX, FIELD_BOX_LEGEND, FIELD_LABEL, FieldA11y, FieldBoxBorder, FieldError, FieldId,
 } from "./EventFormField";
@@ -99,7 +100,7 @@ export function EventFormSchedule({ idPrefix, days, errors, disabled, today, onC
     <div className="column gap-3.5">
       <p id={hint} className="text-[15px] text-fg-2">
         Adicione um item para cada dia do evento. Sem horários, o evento dura o dia todo; o término só pode ser
-        informado junto com o início.
+        informado junto com o início. Se quiser, descreva as atividades de cada dia.
       </p>
 
       <div id={id("days")} tabIndex={-1} className="column gap-1 outline-none">
@@ -110,7 +111,7 @@ export function EventFormSchedule({ idPrefix, days, errors, disabled, today, onC
         {days.map((day, index) => {
           const at = `days.${index}`;
           const number = index + 1;
-          const invalid = [`${at}.date`, `${at}.startTime`, `${at}.endTime`].some((path) => errors[path] !== undefined);
+          const invalid = [`${at}.date`, `${at}.startTime`, `${at}.endTime`, `${at}.description`].some((path) => errors[path] !== undefined);
           return (
             <li key={day.key}>
               <fieldset className={`${FIELD_BOX} ${FieldBoxBorder(invalid)}`}>
@@ -156,6 +157,21 @@ export function EventFormSchedule({ idPrefix, days, errors, disabled, today, onC
                     />
                     <FieldError fieldId={id(`${at}.endTime`)} error={errors[`${at}.endTime`]} />
                   </div>
+                </div>
+
+                <div className={FIELD}>
+                  <label htmlFor={id(`${at}.description`)} className={FIELD_LABEL}>Atividades do dia (opcional)</label>
+                  <textarea
+                    {...FieldA11y(id(`${at}.description`), errors[`${at}.description`])}
+                    rows={3}
+                    value={day.description}
+                    disabled={disabled}
+                    onChange={(event) => update(index, { description: event.target.value })}
+                    className={`input min-h-24 max-h-96 resize-y py-3 field-sizing-content ${errors[`${at}.description`] ? "input-error" : ""}`}
+                    placeholder="Ex.: 9h abertura, 10h palestra, 14h oficinas."
+                    maxLength={DAY_DESCRIPTION_MAX}
+                  />
+                  <FieldError fieldId={id(`${at}.description`)} error={errors[`${at}.description`]} />
                 </div>
 
                 {days.length > 1 && (

@@ -15,7 +15,7 @@ const EVENT: EventDetail = {
   banner: null,
   isHidden: false,
   schedule: [
-    { date: "2026-10-15", startTime: "08:00", endTime: "12:00" },
+    { date: "2026-10-15", startTime: "08:00", endTime: "12:00", description: "Abertura no auditório e palestras sobre robótica." },
     { date: "2026-10-16" },
     { date: "2026-10-17", startTime: "19:00" },
   ],
@@ -60,11 +60,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A member: schedule day by day, links as buttons, like, share and report. */
+/** A member: schedule day by day (with what happens on the first day), links as buttons, like, share and report. */
 export const Member: Story = {
   play: async ({ canvas, args }) => {
     await expect(canvas.getByRole("heading", { level: 1, name: "Semana de Tecnologia" })).toBeInTheDocument();
     await expect(canvas.getByText("08:00 – 12:00")).toBeInTheDocument();
+    await expect(canvas.getByText("Abertura no auditório e palestras sobre robótica.")).toBeInTheDocument();
     await expect(canvas.getByText("Dia todo")).toBeInTheDocument();
     await expect(canvas.getByText("A partir das 19:00")).toBeInTheDocument();
     await expect(canvas.getByRole("link", { name: /Inscrição/ })).toHaveAttribute("href", "https://example.org/inscricao");
@@ -197,5 +198,29 @@ export const NoticeAndUnknownLabel: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("status")).toHaveTextContent("Link do evento copiado");
     await expect(canvas.getByRole("link", { name: /https:\/\/example.org\/x/ })).toBeInTheDocument();
+  },
+};
+
+/** A full-day program written by the organizer: long text with line breaks and a long unbroken address wraps inside its day. */
+export const LongDayDescriptions: Story = {
+  args: {
+    event: {
+      ...EVENT,
+      schedule: [
+        {
+          date: "2026-10-15",
+          startTime: "08:00",
+          endTime: "18:00",
+          description:
+            "08:00 Credenciamento no hall do Módulo 2.\n09:00 Abertura oficial com a reitoria e apresentação da programação da semana.\n10:00 Palestra “Robótica educacional no interior da Bahia”, com estudantes e professores das escolas parceiras.\n12:00 Intervalo para almoço (o restaurante universitário abre para visitantes).\n14:00 Minicursos simultâneos: Arduino para iniciantes, introdução a Python, impressão 3D e desenho de placas.\n16:30 Roda de conversa sobre carreira em tecnologia, com egressos que hoje trabalham na região.\n18:00 Encerramento do dia.\nMateriais: https://example.org/semana-de-tecnologia/materiais-dos-minicursos-e-apresentacoes-completas",
+        },
+        { date: "2026-10-16", description: "Hackathon o dia todo. Traga seu notebook e carregador; haverá lanche." },
+        { date: "2026-10-17", startTime: "19:00" },
+      ],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Credenciamento no hall/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Hackathon o dia todo/)).toBeInTheDocument();
   },
 };

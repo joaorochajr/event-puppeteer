@@ -1,11 +1,16 @@
 import { t, type Static } from 'elysia';
 import { ImageViewSchema } from './image.ts';
 
+/** Longest text a schedule day can carry. */
+export const DAY_DESCRIPTION_MAX = 1000;
+
 export const DayEntrySchema = t.Object({
   eventId: t.String(),
   date: t.String({ format: 'date' }), // e.g., '2023-10-01'
   startTime: t.Optional(t.String()), // e.g., '14:00'
-  endTime: t.Optional(t.String()) // e.g., '16:00'
+  endTime: t.Optional(t.String()), // e.g., '16:00'
+  /** What happens on this day, as the organizer wrote it. */
+  description: t.Optional(t.String({ minLength: 1, maxLength: DAY_DESCRIPTION_MAX }))
 });
 export type DayEntry = Static<typeof DayEntrySchema>;
 
@@ -51,7 +56,8 @@ export const CreateEventBody = t.Object({
   schedule: t.Array(t.Object({
     date: t.String({ format: 'date' }),
     startTime: t.Optional(t.String()),
-    endTime: t.Optional(t.String())
+    endTime: t.Optional(t.String()),
+    description: t.Optional(t.String({ minLength: 1, maxLength: DAY_DESCRIPTION_MAX }))
   }), { minItems: 1 }), // at least one day entry required
   tags: t.Array(t.Object({
     tagId: t.String(),

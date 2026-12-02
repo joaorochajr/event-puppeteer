@@ -74,7 +74,7 @@ const STEP_TEXT: Record<(typeof EVENT_FORM_STEPS)[number], { label: string; ques
 function FieldLabel(path: string): string {
   const day = /^days\.(\d+)\.(\w+)$/.exec(path);
   if (day !== null) {
-    const parts: Record<string, string> = { date: "data", startTime: "início", endTime: "término" };
+    const parts: Record<string, string> = { date: "data", startTime: "início", endTime: "término", description: "descrição" };
     const part = parts[day[2]];
     return `Dia ${Number(day[1]) + 1}: ${part}`;
   }
@@ -92,6 +92,11 @@ function FieldLabel(path: string): string {
   return names[path];
 }
 
+/** A schedule day with nothing filled in, under row key `key`. */
+function EmptyDay(key: string): EventFormData["days"][number] {
+  return { key, date: "", startTime: "", endTime: "", description: "" };
+}
+
 /** The form with nothing filled in. */
 export const EMPTY_EVENT_FORM_DATA: EventFormData = {
   title: "",
@@ -99,7 +104,7 @@ export const EMPTY_EVENT_FORM_DATA: EventFormData = {
   location: "",
   latitude: "",
   longitude: "",
-  days: [{ key: "day-0", date: "", startTime: "", endTime: "" }],
+  days: [EmptyDay("day-0")],
   tags: [],
   links: [],
   banner: null,
@@ -272,7 +277,7 @@ export function EventForm({
             today={today}
             title={data.title}
             onChange={(days) => change({ days })}
-            onAddDay={() => change({ days: [...data.days, { key: newKey("day"), date: "", startTime: "", endTime: "" }] })}
+            onAddDay={() => change({ days: [...data.days, EmptyDay(newKey("day"))] })}
           />
         )}
         {step === 2 && (

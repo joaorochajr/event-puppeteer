@@ -155,6 +155,7 @@ export const PublishFullEvent: Story = {
     SetDate(canvas.getByLabelText("Data"), "2026-10-12");
     await userEvent.type(canvas.getByLabelText("Início (opcional)"), "0900");
     await userEvent.type(canvas.getByLabelText("Término (opcional)"), "1200");
+    await userEvent.type(canvas.getByLabelText("Atividades do dia (opcional)"), "Abertura e oficinas");
     await userEvent.click(canvas.getByRole("button", { name: "Adicionar dia" }));
     SetDate(canvas.getAllByLabelText("Data")[1], "2026-10-10");
     await userEvent.click(canvas.getByRole("button", { name: /Avançar/ }));
@@ -186,7 +187,7 @@ export const PublishFullEvent: Story = {
       latitude: -12.2,
       longitude: -38.97,
       isHidden: false,
-      schedule: [{ date: "2026-10-10" }, { date: "2026-10-12", startTime: "09:00", endTime: "12:00" }],
+      schedule: [{ date: "2026-10-10" }, { date: "2026-10-12", startTime: "09:00", endTime: "12:00", description: "Abertura e oficinas" }],
       tags: [{ tagId: "tag-tec", isFreeForm: false }, { tagId: "tag-drones", isFreeForm: true }],
       links: [{ labelId: "label-ins", url: "https://example.org/inscricao" }],
     }, expect.any(Blob));
@@ -265,5 +266,31 @@ export const Cancellable: Story = {
   play: async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Cancelar" }));
     await expect(args.onCancel).toHaveBeenCalled();
+  },
+};
+
+/** A draft whose day carries a long program: the box grows with the text, and the field stops at the limit. */
+export const LongDayDescription: Story = {
+  args: {
+    initialStep: 1,
+    initialData: {
+      ...EMPTY_EVENT_FORM_DATA,
+      title: "Semana de Tecnologia",
+      description: "Palestras, minicursos e hackathon.",
+      location: "Auditório Central",
+      days: [{
+        key: "day-0",
+        date: "2026-10-15",
+        startTime: "08:00",
+        endTime: "18:00",
+        description:
+          "08:00 Credenciamento no hall do Módulo 2.\n09:00 Abertura oficial com a reitoria.\n10:00 Palestra sobre robótica educacional no interior da Bahia, com estudantes e professores das escolas parceiras.\n12:00 Almoço.\n14:00 Minicursos simultâneos: Arduino para iniciantes, introdução a Python, impressão 3D e desenho de placas.\n16:30 Roda de conversa sobre carreira em tecnologia.\n18:00 Encerramento.",
+      }],
+    },
+  },
+  play: async ({ canvas }) => {
+    const text = canvas.getByLabelText("Atividades do dia (opcional)");
+    await expect(text).toHaveDisplayValue(/Credenciamento/);
+    await expect(text).toHaveAttribute("maxlength", "1000");
   },
 };

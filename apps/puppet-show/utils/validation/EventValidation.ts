@@ -25,7 +25,12 @@ export type DayEntryForm = {
   startTime: string;
   /** `HH:MM`, or empty. Requires `startTime`. */
   endTime: string;
+  /** What happens on this day, or empty. */
+  description: string;
 };
+
+/** Longest text a schedule day can carry (the API's limit). */
+export const DAY_DESCRIPTION_MAX = 1000;
 
 /** One external link as typed in the form. */
 export type EventLinkForm = {
@@ -135,7 +140,7 @@ export function ValidateCoordinates(data: Pick<EventFormData, "latitude" | "long
 
 /**
  * Checks the schedule: at least one day; each with a valid date not before
- * `today`; times as `HH:MM`; an end time needs a start time and can't be
+ * `today`; times as `HH:MM`; a description of at most {@link DAY_DESCRIPTION_MAX} characters; an end time needs a start time and can't be
  * earlier than it; the same date can't appear twice.
  *
  * @param today - Today as `YYYY-MM-DD` (in Brazil), passed in to keep this pure.
@@ -167,6 +172,9 @@ export function ValidateSchedule(days: DayEntryForm[], today: string): EventForm
     else if (hasEnd && !hasStart) errors[`${at}.endTime`] = "Para informar o término, informe também o início.";
     else if (hasEnd && TIME.test(day.startTime) && day.endTime < day.startTime)
       errors[`${at}.endTime`] = "O término não pode ser antes do início.";
+
+    if (day.description.trim().length > DAY_DESCRIPTION_MAX)
+      errors[`${at}.description`] = `Use no máximo ${DAY_DESCRIPTION_MAX} caracteres.`;
   });
 
   return errors;
@@ -240,6 +248,7 @@ export function ToCreateEventInput(data: EventFormData): CreateEventInput {
         date: day.date,
         ...(day.startTime !== "" ? { startTime: day.startTime } : {}),
         ...(day.endTime !== "" ? { endTime: day.endTime } : {}),
+        ...(day.description.trim() !== "" ? { description: day.description.trim() } : {}),
       })),
     tags: data.tags.map((tag) => ({ tagId: tag.id, isFreeForm: !tag.isSystemDefined })),
     links: data.links.map((link) => ({ labelId: link.labelId, url: link.url.trim() })),

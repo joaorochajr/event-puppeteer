@@ -93,6 +93,8 @@ export const DayEntrySchema = z.object({
   date: z.string(),
   startTime: z.string().optional(),
   endTime: z.string().optional(),
+  /** What happens on this day, when the organizer wrote it. */
+  description: z.string().optional(),
 });
 export type DayEntry = z.infer<typeof DayEntrySchema>;
 
@@ -138,7 +140,7 @@ export type CreateEventInput = {
   latitude?: number;
   longitude?: number;
   isHidden: boolean;
-  schedule: Array<{ date: string; startTime?: string; endTime?: string }>;
+  schedule: Array<{ date: string; startTime?: string; endTime?: string; description?: string }>;
   tags: Array<{ tagId: string; isFreeForm: boolean }>;
   links: Array<{ labelId: string; url: string }>;
 };

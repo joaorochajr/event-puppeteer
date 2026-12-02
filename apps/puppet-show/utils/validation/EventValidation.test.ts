@@ -8,14 +8,14 @@ import { describe, expect, test } from "vitest";
 import {
   ErrorsOfStep, HasEventErrors, IsHttpUrl, StepOfField, ToCreateEventInput, ValidateBasics,
   ValidateCoordinates, ValidateEvent, ValidateLinks, ValidateNewTag, ValidateSchedule,
-  type DayEntryForm, type EventFormData,
+  DAY_DESCRIPTION_MAX, type DayEntryForm, type EventFormData,
 } from "./EventValidation";
 
 const TODAY = "2026-10-08";
 
 /** A schedule row with defaults for the fields a test doesn't care about. */
-function Day(date: string, startTime = "", endTime = ""): DayEntryForm {
-  return { key: date, date, startTime, endTime };
+function Day(date: string, startTime = "", endTime = "", description = ""): DayEntryForm {
+  return { key: date, date, startTime, endTime, description };
 }
 
 /** A complete, valid form. */
@@ -110,6 +110,17 @@ describe("ValidateSchedule", () => {
     const errors = ValidateSchedule([Day("2026-10-10", "25:00", "9h")], TODAY);
     expect(errors["days.0.startTime"]).toMatch(/HH:MM/);
     expect(errors["days.0.endTime"]).toMatch(/HH:MM/);
+  });
+
+  test("a day's description is optional and limited in length, ignoring surrounding spaces", () => {
+    expect(ValidateSchedule([Day("2026-10-10", "", "", "Abertura e palestras")], TODAY)).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "", "", ` ${"a".repeat(DAY_DESCRIPTION_MAX)} `)], TODAY)).toEqual({});
+    expect(ValidateSchedule([Day("2026-10-10", "", "", "a".repeat(DAY_DESCRIPTION_MAX + 1))], TODAY)["days.0.description"]).toBeDefined();
+  });
+
+  test("the payload carries a day's trimmed description and leaves out an empty one", () => {
+    const form = { ...ValidForm(), days: [Day("2026-10-11", "", "", "  Oficinas  "), Day("2026-10-10", "", "", "   ")] };
+    expect(ToCreateEventInput(form).schedule).toEqual([{ date: "2026-10-10" }, { date: "2026-10-11", description: "Oficinas" }]);
   });
 
   test("the same date twice is rejected on the repeated row", () => {

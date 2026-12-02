@@ -357,6 +357,9 @@ export function EventDetails({
                     </span>
                     <span className="min-w-0 flex-[1_1_200px] text-[17px] font-semibold first-letter:uppercase">{FullDate(day.date)}</span>
                     <span className="font-mono whitespace-nowrap">{TimeRange(day)}</span>
+                    {day.description !== undefined && (
+                      <p className="t2 w-full whitespace-pre-line break-words text-[15px]">{day.description}</p>
+                    )}
                   </li>
                 );
               })}

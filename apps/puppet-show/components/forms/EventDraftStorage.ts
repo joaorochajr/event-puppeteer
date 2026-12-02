@@ -36,7 +36,7 @@ const StoredDraftSchema = z.object({
   location: z.string(),
   latitude: z.string(),
   longitude: z.string(),
-  days: z.array(z.object({ key: z.string(), date: z.string(), startTime: z.string(), endTime: z.string() })),
+  days: z.array(z.object({ key: z.string(), date: z.string(), startTime: z.string(), endTime: z.string(), description: z.string() })),
   tags: z.array(TagSchema),
   links: z.array(z.object({ key: z.string(), labelId: z.string(), url: z.string() })),
   banner: z.string().nullable(),

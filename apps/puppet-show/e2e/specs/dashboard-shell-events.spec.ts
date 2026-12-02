@@ -15,13 +15,20 @@ import { AssertNoSideScroll, ManagedContext, SwitchContext } from "./dashboard-s
 
 after(CloseBrowser);
 
+/** A day's program, long and over several lines, as an organizer would write it. */
+const DAY_PROGRAM = [
+  "14:00 Abertura e apresentação dos projetos.",
+  "15:00 Visita guiada aos estandes de robótica, programação e impressão 3D, com os estudantes explicando cada trabalho.",
+  "16:30 Premiação e encerramento.",
+].join("\n");
+
 /** Shape of the events the API returns, as far as these specs look at them. */
 type ApiEvent = {
   id: string;
   title: string;
   latitude?: number;
   longitude?: number;
-  schedule: Array<{ date: string; startTime?: string; endTime?: string }>;
+  schedule: Array<{ date: string; startTime?: string; endTime?: string; description?: string }>;
   tags: Array<{ tagId: string; isFreeForm: boolean }>;
   links: Array<{ labelId: string; url: string }>;
 };
@@ -75,6 +82,7 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       await drawer.getByLabel("Data", { exact: true }).fill(DaysFromToday(5));
       await drawer.getByLabel("Início (opcional)").fill("14:00");
       await drawer.getByLabel("Término (opcional)").fill("17:00");
+      await drawer.getByLabel("Atividades do dia (opcional)").fill(`  ${DAY_PROGRAM}  `);
       await drawer.getByRole("button", { name: "Adicionar dia" }).click();
       await drawer.getByLabel("Data", { exact: true }).nth(1).fill(DaysFromToday(6));
       await drawer.getByLabel("Início (opcional)").nth(1).fill("09:00");
@@ -100,9 +108,9 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
 
       const created = (await Mine("member")).find((event) => event.title === title);
       assert.ok(created, "the event reached the API");
-      assert.deepEqual(created.schedule.map(({ date, startTime, endTime }) => ({ date, startTime, endTime })), [
-        { date: DaysFromToday(5), startTime: "14:00", endTime: "17:00" },
-        { date: DaysFromToday(6), startTime: "09:00", endTime: undefined },
+      assert.deepEqual(created.schedule.map(({ date, startTime, endTime, description }) => ({ date, startTime, endTime, description })), [
+        { date: DaysFromToday(5), startTime: "14:00", endTime: "17:00", description: DAY_PROGRAM },
+        { date: DaysFromToday(6), startTime: "09:00", endTime: undefined, description: undefined },
       ]);
       assert.equal(created.latitude, -12.2);
       assert.equal(created.longitude, -38.97);
@@ -113,6 +121,7 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       await Card(page, title).getByRole("link", { name: `Ver página de ${title}` }).click();
       await page.waitForURL((url) => url.pathname === `/eventos/${created.id}`);
       await page.getByRole("heading", { name: title }).waitFor();
+      await page.getByText("14:00 Abertura e apresentação dos projetos.").waitFor();
       await AssertNoSideScroll(page, viewport);
 
       assert.deepEqual(errors, [

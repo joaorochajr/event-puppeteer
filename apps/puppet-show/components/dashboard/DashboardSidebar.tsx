@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import {
   MdBlock, MdDevices, MdEvent, MdHistory, MdLabel, MdLink, MdPeople, MdPublic, MdReport, MdSettings,
-  MdDevicesOther, MdNewLabel, MdImageSearch, MdPolicy, MdPhotoLibrary,
+  MdDevicesOther, MdManageAccounts, MdNewLabel, MdImageSearch, MdPolicy, MdPhotoLibrary,
 } from "react-icons/md";
 import type { UserRole } from "@/lib/api/schemas";
 import { ContextSwitcher, type ContextOrganization } from "./ContextSwitcher";
@@ -31,6 +31,7 @@ const ICONS: Record<DashboardSection, ReactNode> = {
   "devices": <MdDevices aria-hidden className="icon" />,
   "settings": <MdSettings aria-hidden className="icon" />,
   "global-orgs": <MdPublic aria-hidden className="icon" />,
+  "global-users": <MdManageAccounts aria-hidden className="icon" />,
   "global-devices": <MdDevicesOther aria-hidden className="icon" />,
   "global-tags": <MdLabel aria-hidden className="icon" />,
   "global-links": <MdLink aria-hidden className="icon" />,
@@ -44,6 +45,7 @@ const GROUPS: { label: string; ids: DashboardSection[] }[] = [
   { label: "Moderação", ids: ["reports", "images", "bans", "tags"] },
   { label: "Administração", ids: ["audit", "users", "devices", "settings"] },
   { label: "Organizações e totens", ids: ["global-orgs", "global-devices"] },
+  { label: "Pessoas", ids: ["global-users"] },
   { label: "Catálogos", ids: ["global-tags", "global-links"] },
   { label: "Imagens", ids: ["global-images", "global-screening"] },
 ];

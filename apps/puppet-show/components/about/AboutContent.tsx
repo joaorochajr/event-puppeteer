@@ -23,7 +23,7 @@ const TEAM: readonly Person[] = [
   { name: "Alexandre Caribé", role: "Desenvolvedor", github: "https://github.com/AlexandreCaribe" },
   { name: "Bruno Gabriel", role: "Suporte", github: null },
   { name: "Daniel Santa Rosa", role: "Desenvolvedor", github: "https://github.com/DanielSRS" },
-  { name: "Gabriel Ribeiro", role: "Desenvolvedor", github: null },
+  { name: "Gabriel Ribeiro", role: "Desenvolvedor", github: "https://github.com/gbrelrb" },
 ];
 
 /** One person: initial, name, role and the GitHub link. */

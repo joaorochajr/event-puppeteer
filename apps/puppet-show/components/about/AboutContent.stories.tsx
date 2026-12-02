@@ -39,7 +39,7 @@ export const Default: Story = {
     await expect(canvas.getByRole("link", { name: "GitHub de João B. Rocha-Junior" })).toHaveAttribute("href", "https://github.com/joaorochajr");
     await expect(canvas.getByRole("link", { name: "GitHub de Daniel Santa Rosa" })).toHaveAttribute("href", "https://github.com/DanielSRS");
     await expect(canvas.getByRole("link", { name: "GitHub de Alexandre Caribé" })).toHaveAttribute("href", "https://github.com/AlexandreCaribe");
-    await expect(canvas.queryByRole("link", { name: "GitHub de Gabriel Ribeiro" })).toBeNull();
+    await expect(canvas.getByRole("link", { name: "GitHub de Gabriel Ribeiro" })).toHaveAttribute("href", "https://github.com/gbrelrb");
     await expect(canvas.queryByRole("link", { name: "GitHub de Bruno Gabriel" })).toBeNull();
   },
 };

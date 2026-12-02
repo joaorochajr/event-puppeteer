@@ -66,6 +66,9 @@ export const UserAccountPageSchema = z.object({
 });
 export type UserAccountPage = z.infer<typeof UserAccountPageSchema>;
 
+/** What the listing of every user is asked for (`GET /users`). */
+export type UserAccountFilter = { page: number; pageSize: number; search?: string; role?: UserRole };
+
 /** The organization a user belongs to, or `null` for a Superadmin. */
 export function UserOrgId(user: User): string | null {
   return user.role === "Superadmin" ? null : user.organizationId;

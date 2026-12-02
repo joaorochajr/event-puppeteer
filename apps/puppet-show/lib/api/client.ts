@@ -21,7 +21,7 @@ import {
   DeviceTelemetryResponseSchema, EventSchema, EventWithVotesSchema, FeedEventSchema, ImageDecisionSchema, ImageReviewItemSchema,
   ImageViewSchema, LinkLabelSchema, LoginResponseSchema, OrganizationSchema, RegisterResponseSchema, ReportSchema, ReportStatusSchema,
   ScreeningPolicyResponseSchema, ScreeningPolicySchema, SuccessSchema, TagSchema, UpdateUploadGrantSchema, UserAccountPageSchema, UserSchema, VoteResponseSchema, VoteStatusSchema,
-  type CreateCommandInput, type CreateEventInput, type OrgRole, type OrganizationInput, type ReportReason, type ScreeningPolicy, type UserRole,
+  type CreateCommandInput, type CreateEventInput, type OrgRole, type OrganizationInput, type ReportReason, type ScreeningPolicy, type UserAccountFilter,
 } from "./schemas";
 
 /** Same-origin prefix that `next.config.ts` proxies to Puppeteer. */
@@ -246,7 +246,7 @@ export const api = {
      * ordered by name. `search` matches part of the name (accents and case ignored)
      * or of the email; `role` keeps one role.
      */
-    listAll: (filter: { page: number; pageSize: number; search?: string; role?: UserRole }) => {
+    listAll: (filter: UserAccountFilter) => {
       const query = new URLSearchParams({ page: String(filter.page), pageSize: String(filter.pageSize) });
       if (filter.search !== undefined) query.set("search", filter.search);
       if (filter.role !== undefined) query.set("role", filter.role);

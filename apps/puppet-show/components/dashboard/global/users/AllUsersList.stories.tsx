@@ -51,6 +51,14 @@ export const Default: Story = {
   },
 };
 
+/** The organization names could not be loaded. */
+export const NamesUnavailable: Story = {
+  args: { users: [ANA], organizationNames: null },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("row", { name: /Ana Admin/ })).toHaveTextContent("Nome não carregado");
+  },
+};
+
 /** Someone who never confirmed the e-mail and never accessed the system. */
 export const PendingAccount: Story = {
   args: { users: [CARLA] },

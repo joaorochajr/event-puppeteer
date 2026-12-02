@@ -137,6 +137,12 @@ test('last access', async (t) => {
   });
 });
 
+test('A last access that cannot be written does not refuse the request', async () => {
+  const { io, admin } = await Setup();
+  io.userRepo.recordSeen = async () => ({ ok: false, error: 'write refused' });
+  assert.equal((await requireAuth(As(admin.token), io)).id, admin.user.id);
+});
+
 test('GET /users over HTTP', async (t) => {
   await t.test('answers the page in the documented shape and checks the query', async () => {
     const { io, superadmin, admin } = await Setup();

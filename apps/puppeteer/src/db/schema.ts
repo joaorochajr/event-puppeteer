@@ -36,7 +36,9 @@ export const user = pgTable("user", {
 	role: text("role").notNull().default('Member'),
 	isShadowBanned: boolean("isShadowBanned").notNull().default(false),
 	/** Set when an Admin removes the User: the row stays so the audit trail and past references hold. */
-	removedAt: timestamp("removedAt")
+	removedAt: timestamp("removedAt"),
+	/** Last authenticated request, kept to the hour (see requireAuth); null until the first one. */
+	lastSeenAt: timestamp("lastSeenAt")
 }, (t) => [
 	// Only a Superadmin has no Organization; every other role must have one
 	check("user_role_organization", sql`(${t.role} = 'Superadmin') = (${t.organizationId} IS NULL)`)

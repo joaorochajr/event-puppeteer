@@ -54,7 +54,7 @@ flowchart TD
     admin["Admin<br/>+ Auditoria, Usuários,<br/>Dispositivos, Configurações"]:::store
     superadmin{"Superadmin<br/>picks a context"}:::danger
     organization["Inside an Organization:<br/>every Admin section"]:::store
-    global["Sistema Global:<br/>Organizações, Dispositivos Órfãos,<br/>Tags e Links Globais,<br/>Imagens Escalonadas, Política de Triagem"]:::danger
+    global["Sistema Global:<br/>Organizações, Todos os Usuários, Dispositivos Órfãos,<br/>Tags e Links Globais,<br/>Imagens Escalonadas, Política de Triagem"]:::danger
     member -->|"inherits"| moderator -->|"inherits"| admin
     admin -.->|"same sections"| organization
     superadmin -->|"Context Switcher"| organization
@@ -124,6 +124,7 @@ sequenceDiagram
 Reached through the **Context Switcher** at the top of the menu, which toggles between "Sistema Global" and a specific Organization (the choice is remembered). Inside an Organization the Superadmin has every Admin section.
 
 - **Organizações (`/dashboard/global/orgs`)**: create and configure Organizations.
+- **Todos os Usuários (`/dashboard/global/users`)**: every person of the system, Superadmins included, whatever their Organization, 25 per page. Search by name or e-mail, filter by role; each row shows the Organization, whether the e-mail was confirmed and the last access (accurate to one hour). Read-only: roles change in each Organization's Usuários page.
 - **Dispositivos Órfãos (`/dashboard/global/devices`)**: Devices that enrolled without an Organization. Action: approve into one (the Puppet never sends an Organization today, so every new Device lands here).
 - **Tags Globais (`/dashboard/global/tags`)** and **Links Globais (`/dashboard/global/links`)**: the official Tags and Link Labels.
 - **Imagens Escalonadas (`/dashboard/global/images`)**: Image Review for Images only Superadmins can decide.

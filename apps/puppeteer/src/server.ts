@@ -27,9 +27,9 @@ import {
   getScreeningPolicyHandler,
   setScreeningPolicyHandler
 } from './handlers/images.ts';
-import { UserSchema, RegisterBody, LoginBody, ChangeRoleBody, ResendVerificationBody, VerifyEmailBody, RequestPasswordResetBody, ResetPasswordBody } from './types/user.ts';
+import { UserSchema, RegisterBody, LoginBody, ChangeRoleBody, ResendVerificationBody, VerifyEmailBody, RequestPasswordResetBody, ResetPasswordBody, ListUsersQuery, UserAccountPageSchema } from './types/user.ts';
 import { registerHandler, loginHandler, meHandler, verifyEmailHandler, confirmEmailHandler, resendVerificationHandler, requestPasswordResetHandler, resetPasswordHandler } from './handlers/auth.ts';
-import { listOrgUsersHandler, assignRoleHandler, removeUserHandler } from './handlers/users.ts';
+import { listOrgUsersHandler, listAllUsersHandler, assignRoleHandler, removeUserHandler } from './handlers/users.ts';
 import { TagSchema, CreateTagBody, LinkLabelSchema, CreateLinkLabelBody } from './types/tag.ts';
 import { EventSchema, EventViewSchema, CreateEventBody, EditEventBody, FeedEventSchema, EventWithVotesSchema } from './types/event.ts';
 import { connectDeviceHandler, getCurrentDeviceHandler, listPendingDevicesGlobalHandler, listPendingDevicesOrgHandler, listActiveDevicesOrgHandler, getDeviceHandler, approveDeviceHandler, rejectDeviceHandler } from './handlers/devices.ts';
@@ -553,6 +553,22 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
       response: ScreeningPolicySchema,
       detail: { tags: ['Images'], summary: 'Replace the Screening Policy', description: 'Superadmin only. Per category, scores below `lower` are Approved, from `upper` on Rejected, in between In Review. Audited; Images already screened keep their state.', security: asUser }
     })
+    .get(
+      '/users',
+      async ({ request, query, io }) => {
+        return await listAllUsersHandler(request, query, io);
+      },
+      {
+        query: ListUsersQuery,
+        response: UserAccountPageSchema,
+        detail: {
+          tags: ['Users'],
+          summary: 'List every User of the system',
+          description: 'Superadmin only. Superadmins included, whatever their Organization; removed Users are left out. Ordered by name. `search` matches part of the name (accents and case ignored) or of the email; `role` keeps one role. Each User says whether they confirmed their email and when they last made an authenticated request (accurate to one hour).',
+          security: asUser
+        }
+      }
+    )
     .group('/organizations', (app) =>
       app
         .post(

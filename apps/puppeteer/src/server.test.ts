@@ -530,8 +530,10 @@ test('HTTP layer', async (t) => {
         const route = `${method.toUpperCase()} ${path}`;
         if (isPublic.has(route)) continue;
         const res = await call(method.toUpperCase(), path.replace(/\{[^}]+\}/g, 'some-id'));
-        // Body validation runs before the handler, so a route with a body may answer 422 first
-        const rejected = res.status === 401 || (res.status === 422 && op.requestBody);
+        /** Body and query validation run before the handler, so these routes may answer 422 first. */
+        const requiredQuery = Array.isArray(op.parameters)
+          && op.parameters.some((parameter: { in: string; required?: boolean }) => parameter.in === 'query' && parameter.required === true);
+        const rejected = res.status === 401 || (res.status === 422 && (op.requestBody || requiredQuery));
         if (!rejected) exposed.push(`${route} → ${res.status}`);
       }
     }

@@ -6,7 +6,7 @@
  * - Meus Eventos: any organization role, and a Superadmin inside an organization.
  * - Denúncias, Imagens em Revisão, Usuários Banidos, Tags Sugeridas: Moderator and above.
  * - Auditoria, Usuários, Dispositivos, Configurações: Admin and above (issue #7).
- * - Organizações, Dispositivos Órfãos, Tags Globais, Links Globais, Imagens
+ * - Organizações, Todos os Usuários, Dispositivos Órfãos, Tags Globais, Links Globais, Imagens
  *   Escalonadas, Política de Triagem: Superadmin in the global context only.
  *
  * A Superadmin can do everything an Admin can in any organization (spec story
@@ -30,6 +30,7 @@ export type DashboardSection =
   | "devices"
   | "settings"
   | "global-orgs"
+  | "global-users"
   | "global-devices"
   | "global-tags"
   | "global-links"
@@ -66,6 +67,7 @@ const SECTIONS: Record<DashboardSection, SectionDefinition> = {
   "devices": { id: "devices", label: "Dispositivos", href: "/dashboard/devices", requires: "Admin" },
   "settings": { id: "settings", label: "Configurações", href: "/dashboard/settings", requires: "Admin" },
   "global-orgs": { id: "global-orgs", label: "Organizações", href: "/dashboard/global/orgs", requires: "global" },
+  "global-users": { id: "global-users", label: "Todos os Usuários", href: "/dashboard/global/users", requires: "global" },
   "global-devices": { id: "global-devices", label: "Dispositivos Órfãos", href: "/dashboard/global/devices", requires: "global" },
   "global-tags": { id: "global-tags", label: "Tags Globais", href: "/dashboard/global/tags", requires: "global" },
   "global-links": { id: "global-links", label: "Links Globais", href: "/dashboard/global/links", requires: "global" },

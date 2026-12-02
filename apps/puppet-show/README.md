@@ -18,7 +18,7 @@ O site se chama **Vem aí** na interface. Todos os dados vêm da API **Puppeteer
 | `/entrar`, `/cadastro` | Login e cadastro com confirmação de e-mail. |
 | `/auth/verify-email` | Destino do link do e-mail de confirmação: envia o token à API (`POST /auth/verify-email`), diz se o e-mail foi confirmado e, se o link for inválido ou tiver expirado, pede o e-mail da conta para enviar um novo. |
 | `/esqueci-senha`, `/redefinir-senha` | Esqueci minha senha: a pessoa recebe por e-mail um link (válido por 1 hora, uso único) para escolher uma nova senha; as sessões abertas são encerradas. |
-| `/dashboard/...` | Painel: Meus Eventos; Denúncias, Imagens em Revisão, Usuários Banidos e Tags Sugeridas (Moderador+); Auditoria, Usuários, Dispositivos e Configurações, onde fica o logo (Admin+); Organizações, Dispositivos Órfãos, Tags e Links Globais, Imagens Escalonadas e Política de Triagem (Superadmin no contexto "Sistema Global"). O Superadmin troca de contexto pelo seletor no topo do menu, e a escolha fica salva. Em Dispositivos, o Admin aprova dispositivos pendentes (nome e local), vê telemetria e logs e envia comandos (reiniciar, desligar, pedir telemetria e atualizar o Puppet com o envio do binário de até 64 MiB, conferido por SHA-256); o resultado do Wake-up aparece ao emitir o comando e pode ser reenviado enquanto o comando não foi reconhecido. |
+| `/dashboard/...` | Painel: Meus Eventos; Denúncias, Imagens em Revisão, Usuários Banidos e Tags Sugeridas (Moderador+); Auditoria, Usuários, Dispositivos e Configurações, onde fica o logo (Admin+); Organizações, Todos os Usuários (todas as pessoas do sistema, com busca, filtro por papel, confirmação do e-mail e último acesso), Dispositivos Órfãos, Tags e Links Globais, Imagens Escalonadas e Política de Triagem (Superadmin no contexto "Sistema Global"). O Superadmin troca de contexto pelo seletor no topo do menu, e a escolha fica salva. Em Dispositivos, o Admin aprova dispositivos pendentes (nome e local), vê telemetria e logs e envia comandos (reiniciar, desligar, pedir telemetria e atualizar o Puppet com o envio do binário de até 64 MiB, conferido por SHA-256); o resultado do Wake-up aparece ao emitir o comando e pode ser reenviado enquanto o comando não foi reconhecido. |
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {
@@ -46,7 +46,7 @@ flowchart LR
         membro["Membro<br/>Meus Eventos"]:::store
         moderador["Moderador<br/>Denúncias, Imagens em Revisão,<br/>Usuários Banidos, Tags Sugeridas"]:::store
         admin["Admin<br/>Auditoria, Usuários,<br/>Dispositivos, Configurações"]:::store
-        superadmin["Superadmin, contexto global<br/>Organizações, Dispositivos Órfãos, Tags e Links Globais,<br/>Imagens Escalonadas, Política de Triagem"]:::store
+        superadmin["Superadmin, contexto global<br/>Organizações, Todos os Usuários, Dispositivos Órfãos, Tags e Links Globais,<br/>Imagens Escalonadas, Política de Triagem"]:::store
         membro --> moderador --> admin --> superadmin
     end
     mural --> evento

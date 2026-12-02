@@ -40,6 +40,35 @@ export const UserSchema = z.union([SuperadminUserSchema, OrgUserSchema]);
 export type User = z.infer<typeof UserSchema>;
 export type OrgUser = z.infer<typeof OrgUserSchema>;
 
+/** What the system-wide listing (`GET /users`) adds to a user: the account's state. */
+const accountFields = {
+  /** Whether the person confirmed their email address. */
+  emailVerified: z.boolean(),
+  /** When the account was created (ISO instant). */
+  createdAt: z.string(),
+  /** Last authenticated request (ISO instant, accurate to one hour); `null` when there was none. */
+  lastSeenAt: z.string().nullable(),
+};
+
+/** One person in the system-wide listing (Superadmin only). */
+export const UserAccountSchema = z.union([
+  SuperadminUserSchema.extend(accountFields),
+  OrgUserSchema.extend(accountFields),
+]);
+export type UserAccount = z.infer<typeof UserAccountSchema>;
+
+/** A page of the system-wide listing: `total` counts every match, across pages. */
+export const UserAccountPageSchema = z.object({
+  items: UserAccountSchema.array(),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type UserAccountPage = z.infer<typeof UserAccountPageSchema>;
+
+/** What the listing of every user is asked for (`GET /users`). */
+export type UserAccountFilter = { page: number; pageSize: number; search?: string; role?: UserRole };
+
 /** The organization a user belongs to, or `null` for a Superadmin. */
 export function UserOrgId(user: User): string | null {
   return user.role === "Superadmin" ? null : user.organizationId;

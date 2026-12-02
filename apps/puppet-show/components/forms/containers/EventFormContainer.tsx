@@ -21,8 +21,8 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { EMPTY_EVENT_FORM_DATA, EventForm } from "../EventForm";
-import { ClearEventDraft, type EventDraft, DraftErrorMessage, ReadEventDraft, SaveEventDraft } from "../EventDraftStorage";
+import { EMPTY_EVENT_DRAFT, EventForm } from "../EventForm";
+import { ClearEventDraft, DraftErrorMessage, EncodeBanner, type EncodedBanner, type EventDraft, ReadEventDraft, SaveEventDraft } from "../EventDraftStorage";
 import type { Coordinates } from "../EventFormBasics";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
 import { api, ApiErrorMessage } from "@/lib/api/client";
@@ -34,6 +34,8 @@ import { TodayInBrazil } from "@/utils/date";
 
 /** Props of {@link EventFormContainer}. */
 export type EventFormContainerProps = {
+  /** The person writing, who owns the draft. */
+  userId: string;
   /** Organization the event is published in. */
   orgId: string;
   /** Called with the event the API created. */
@@ -132,54 +134,57 @@ export function CatalogGate({ catalog }: { catalog: ReturnType<typeof useEventEd
 }
 
 /** The event editor wired to the API. */
-export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormContainerProps) {
+export function EventFormContainer({ userId, orgId, onCreated, onCancel }: EventFormContainerProps) {
   const [today] = useState(TodayInBrazil);
   const client = useQueryClient();
   const catalog = useEventEditorCatalog();
   const { tags, linkLabels, createTag } = catalog;
   const [busy, setBusy] = useState(false);
   const [generalError, setGeneralError] = useState("");
-  /** The event published without its banner, and why the banner upload failed. */
-  const [bannerFailure, setBannerFailure] = useState<{ event: Event; message: string } | null>(null);
+  /** The event once published with something left to tell the person (banner not sent, draft not removed). */
+  const [published, setPublished] = useState<{ event: Event; problems: string[] } | null>(null);
   /**
    * The draft the form starts with, and why it couldn't be read. Read while
    * rendering: this container only renders in the browser, after the session loads.
    */
   const [loaded] = useState(() => {
-    const draft = ReadEventDraft(orgId);
-    if (!draft.ok) return { draft: { data: EMPTY_EVENT_FORM_DATA, step: 0 }, notice: DraftErrorMessage(draft.error) };
-    return { draft: draft.value === null ? { data: EMPTY_EVENT_FORM_DATA, step: 0 } : draft.value, notice: "" };
+    const draft = ReadEventDraft({ userId, orgId });
+    if (!draft.ok) return { draft: EMPTY_EVENT_DRAFT, notice: DraftErrorMessage(draft.error) };
+    return { draft: draft.value === null ? EMPTY_EVENT_DRAFT : draft.value, notice: "" };
   });
-  /** Why the draft can't be read or kept; empty when all is well. */
-  const [draftNotice, setDraftNotice] = useState(loaded.notice);
+  /** Why the draft can't be kept; empty when all is well. Saving never clears `loaded.notice`. */
+  const [saveNotice, setSaveNotice] = useState("");
   /** The banner as last encoded for the draft, so it isn't encoded again on every keystroke. */
-  const savedBanner = useRef<{ blob: Blob; url: string } | null>(null);
-  /** Counts saves, so an older one finishing late doesn't report over a newer one. */
+  const encodedBanner = useRef<EncodedBanner | null>(null);
+  /** Counts saves, so an older one that finishes encoding late writes nothing. */
   const saveCount = useRef(0);
   /** Set once the event is created, so no save in flight brings the draft back. */
   const created = useRef(false);
 
   const saveDraft = useCallback(async (draft: EventDraft) => {
     if (created.current) return;
+    const scope = { userId, orgId };
     saveCount.current += 1;
     const count = saveCount.current;
-    const saved = await SaveEventDraft(orgId, draft, savedBanner.current);
-    if (count !== saveCount.current) return;
-    if (created.current) {
-      ClearEventDraft(orgId);
-      return;
+    const { banner } = draft.data;
+    const encoded = banner === null ? Ok(null) : await EncodeBanner(banner, encodedBanner.current);
+    if (count !== saveCount.current || created.current) return;
+    if (encoded.ok) {
+      encodedBanner.current = encoded.value;
+      const saved = SaveEventDraft(scope, draft, encoded.value);
+      if (saved.ok) return setSaveNotice("");
+      if (encoded.value === null) return setSaveNotice(DraftErrorMessage(saved.error));
     }
-    if (saved.ok) {
-      savedBanner.current = saved.value;
-      setDraftNotice("");
-    } else setDraftNotice(DraftErrorMessage(saved.error));
-  }, [orgId]);
+    const textSaved = SaveEventDraft(scope, draft, null);
+    if (!textSaved.ok) return setSaveNotice(DraftErrorMessage(textSaved.error));
+    setSaveNotice(DraftErrorMessage(encoded.ok ? { kind: "banner-too-large" } : encoded.error));
+  }, [userId, orgId]);
 
-  /** Marks the event as created and drops its draft. */
-  function forgetDraft() {
+  /** Marks the event as created and drops its draft; says why when it couldn't be dropped. */
+  function forgetDraft(): string[] {
     created.current = true;
-    const cleared = ClearEventDraft(orgId);
-    if (!cleared.ok) setDraftNotice(DraftErrorMessage(cleared.error));
+    const cleared = ClearEventDraft({ userId, orgId });
+    return cleared.ok ? [] : [DraftErrorMessage(cleared.error)];
   }
 
   async function submit(input: CreateEventInput, banner: Blob | null) {
@@ -191,28 +196,27 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
       setGeneralError(`Não foi possível publicar o evento. ${ApiErrorMessage(created.error)}`);
       return;
     }
-    forgetDraft();
+    const problems = forgetDraft();
     if (banner !== null) {
       const uploaded = await api.images.uploadBanner(orgId, created.value.id, banner);
-      if (!uploaded.ok) {
-        setBusy(false);
-        setBannerFailure({ event: created.value, message: ApiErrorMessage(uploaded.error) });
-        return;
-      }
+      if (!uploaded.ok)
+        problems.unshift(`O banner não pôde ser enviado. ${ApiErrorMessage(uploaded.error)} Você pode enviar o banner de novo na página do evento.`);
     }
     setBusy(false);
     void client.invalidateQueries({ queryKey: feedQuery(orgId).queryKey });
     void client.invalidateQueries({ queryKey: ownEventsKey(orgId) });
+    if (problems.length > 0) {
+      setPublished({ event: created.value, problems });
+      return;
+    }
     onCreated(created.value);
   }
 
-  if (bannerFailure !== null) {
+  if (published !== null) {
     return (
       <div className="column gap-3">
-        <ErrorAlert>
-          O evento foi publicado, mas o banner não pôde ser enviado. {bannerFailure.message} Você pode enviar o banner de novo na página do evento.
-        </ErrorAlert>
-        <button type="button" onClick={() => onCreated(bannerFailure.event)} className="button self-start">Continuar</button>
+        <ErrorAlert>O evento foi publicado. {published.problems.join(" ")}</ErrorAlert>
+        <button type="button" onClick={() => onCreated(published.event)} className="button self-start">Continuar</button>
       </div>
     );
   }
@@ -221,7 +225,8 @@ export function EventFormContainer({ orgId, onCreated, onCancel }: EventFormCont
 
   return (
     <div className="column gap-3">
-      {draftNotice !== "" && <ErrorAlert>{draftNotice}</ErrorAlert>}
+      {loaded.notice !== "" && <ErrorAlert>{loaded.notice}</ErrorAlert>}
+      {saveNotice !== "" && <ErrorAlert>{saveNotice}</ErrorAlert>}
       <EventForm
         mode="create"
         keptDates={[]}

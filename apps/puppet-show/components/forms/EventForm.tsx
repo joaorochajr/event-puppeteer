@@ -25,6 +25,7 @@ import { MdArrowForward } from "react-icons/md";
 import { ErrorAlert } from "@/components/ui/Feedback";
 import type { CreateEventInput, LinkLabel, Tag } from "@/lib/api/schemas";
 import type { Result } from "@/lib/result";
+import type { EventDraft } from "./EventDraftStorage";
 import {
   ErrorsOfStep, EVENT_FORM_STEPS, HasEventErrors, StepOfField, ToCreateEventInput, ValidateEvent,
   type EventFormData, type EventFormErrors,
@@ -55,7 +56,7 @@ export type EventFormProps = {
   /** Index of the step shown first (into `EVENT_FORM_STEPS`). */
   initialStep: number;
   /** Called with the fields and the current step after each change (to keep a draft); left out when no draft is kept. */
-  onDraftChange?: (draft: { data: EventFormData; step: number }) => void;
+  onDraftChange?: (draft: EventDraft) => void;
   /**
    * Receives the request body once every rule passes, with the cropped banner to upload
    * once the event exists (`null` for none, and always `null` when editing).
@@ -98,6 +99,11 @@ function FieldLabel(path: string): string {
   return names[path];
 }
 
+/** A schedule day with nothing filled in, under row key `key`. */
+function EmptyDay(key: string): EventFormData["days"][number] {
+  return { key, date: "", startTime: "", endTime: "", description: "" };
+}
+
 /** The form with nothing filled in. */
 export const EMPTY_EVENT_FORM_DATA: EventFormData = {
   title: "",
@@ -105,11 +111,14 @@ export const EMPTY_EVENT_FORM_DATA: EventFormData = {
   location: "",
   latitude: "",
   longitude: "",
-  days: [{ key: "day-0", date: "", startTime: "", endTime: "", description: "" }],
+  days: [EmptyDay("day-0")],
   tags: [],
   links: [],
   banner: null,
 };
+
+/** The draft of someone who has filled in nothing. */
+export const EMPTY_EVENT_DRAFT: EventDraft = { data: EMPTY_EVENT_FORM_DATA, step: 0 };
 
 /** The first row-key counter not used by any day or link in `data`. */
 function NextRowKey(data: EventFormData): number {
@@ -150,7 +159,12 @@ export function EventForm({
   );
   const isLast = step === EVENT_FORM_STEPS.length - 1;
 
+  /** What was last reported (at first, what the form opened with): opening the form is not a change. */
+  const reported = useRef<EventDraft>({ data: initialData, step: initialStep });
+
   useEffect(() => {
+    if (reported.current.data === data && reported.current.step === step) return;
+    reported.current = { data, step };
     onDraftChange?.({ data, step });
   }, [data, step, onDraftChange]);
 
@@ -277,7 +291,7 @@ export function EventForm({
             today={today}
             title={data.title}
             onChange={(days) => change({ days })}
-            onAddDay={() => change({ days: [...data.days, { key: newKey("day"), date: "", startTime: "", endTime: "", description: "" }] })}
+            onAddDay={() => change({ days: [...data.days, EmptyDay(newKey("day"))] })}
           />
         )}
         {step === 2 && (

@@ -10,18 +10,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-/** Paths shown without the footer. */
-const FOOTERLESS_PATHS = ["/display"];
-
-/** Sections with their own frame, shown without the footer. */
-const FOOTERLESS_PREFIXES = ["/dashboard"];
-
-/** Whether `pathname` is shown without the footer. */
-export function IsFooterless(pathname: string): boolean {
-  return FOOTERLESS_PATHS.includes(pathname)
-    || FOOTERLESS_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
+import { IsFrameless } from "@/lib/frames";
 
 /** The footer as drawn, independent of the route. */
 export function Footer() {
@@ -40,6 +29,6 @@ export function Footer() {
 /** The footer, on every page that has one. */
 export function SiteFooter() {
   const pathname = usePathname();
-  if (IsFooterless(pathname)) return null;
+  if (IsFrameless(pathname)) return null;
   return <Footer />;
 }

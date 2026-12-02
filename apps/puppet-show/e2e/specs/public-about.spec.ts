@@ -1,13 +1,13 @@
 /**
  * The footer's "Sobre o projeto" link opens the about page, which names the
- * extension course and the team; the TV display shows no footer. Desktop and phone.
+ * extension course and the team; the TV display and the dashboard show no footer. Desktop and phone.
  *
  * @module
  */
 
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { CloseBrowser, OpenPage, WEB, type ViewportName } from "../support.ts";
+import { CloseBrowser, LoginAs, OpenPage, WEB, type ViewportName } from "../support.ts";
 import { AssertNoSideScroll } from "./dashboard-shell-support.ts";
 
 after(CloseBrowser);
@@ -35,6 +35,15 @@ for (const viewport of ["desktop", "mobile"] as const satisfies readonly Viewpor
       const { page, context } = await OpenPage(viewport);
       await page.goto(`${WEB}/display`);
       await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByRole("contentinfo").count(), 0);
+      await context.close();
+    });
+
+    test("o painel não tem rodapé", async () => {
+      const { page, context } = await OpenPage(viewport);
+      await LoginAs(page, "member");
+      await page.goto(`${WEB}/dashboard/events`);
+      await page.getByRole("heading", { name: "Meus Eventos", level: 1 }).waitFor();
       assert.equal(await page.getByRole("contentinfo").count(), 0);
       await context.close();
     });

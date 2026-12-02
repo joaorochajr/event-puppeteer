@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Every page: skip link, top bar and footer (both hidden on the TV display) and the page itself.
+ * Every page: skip link, top bar and footer (both hidden on the TV display and in the dashboard) and the page itself.
  * `data-theme` and `--org` are set by an inline script before the first paint,
  * so React is told not to warn about the attributes differing from the server.
  */

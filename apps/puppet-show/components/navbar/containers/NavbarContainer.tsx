@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { FeedOrgId } from "@/hooks/useEvents";
 import { ApiErrorMessage } from "@/lib/api/client";
 import { MISSING_ORG_MESSAGE } from "@/lib/api/session";
+import { IsDashboard, IsFrameless } from "@/lib/frames";
 import { feedQuery, organizationQuery } from "@/lib/query/queries";
 import { WarmApi } from "@/lib/query/warm";
 import { PublishPageWarmups } from "@/lib/query/warmups";
@@ -21,22 +22,6 @@ import { DashboardEntryWarmups } from "@/components/dashboard/sectionWarmups";
 import { useApiQuery } from "@/lib/query/useApiQuery";
 import { ApplyOrgColor } from "@/lib/theme/theme";
 import { Navbar } from "../Navbar";
-
-/** Paths that take the whole screen (kiosk) and show no bar. */
-const BARLESS_PATHS = ["/display"];
-
-/** Sections with their own navigation frame (the dashboard brings brand, theme and logout itself). */
-const BARLESS_PREFIXES = ["/dashboard"];
-
-/** Whether `pathname` is a dashboard page. */
-function IsDashboard(pathname: string): boolean {
-  return BARLESS_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
-
-/** Whether `pathname` is shown without the site's top bar. */
-function IsBarless(pathname: string): boolean {
-  return BARLESS_PATHS.includes(pathname) || IsDashboard(pathname);
-}
 
 /**
  * Branding comes from the user's organization when logged in, the public one
@@ -70,7 +55,7 @@ export function NavbarContainer() {
     else if (orgLoaded) ApplyOrgColor(orgColor);
   }, [inDashboard, superadmin, orgLoaded, orgColor]);
 
-  if (IsBarless(pathname)) return null;
+  if (IsFrameless(pathname)) return null;
 
   const missingOrg = settled && !superadmin && orgId === null;
   const orgError = org.error === null ? null : `Não foi possível carregar a organização. ${ApiErrorMessage(org.error)}`;

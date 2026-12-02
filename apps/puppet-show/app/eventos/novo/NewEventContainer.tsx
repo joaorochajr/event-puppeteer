@@ -53,7 +53,7 @@ export function NewEventContainer() {
 
   return (
     <div className="glass-strong rounded-[28px] p-5 sm:p-6">
-      <EventFormContainer orgId={user.organizationId} onCreated={(event) => router.push(`/eventos/${event.id}`)} />
+      <EventFormContainer userId={user.id} orgId={user.organizationId} onCreated={(event) => router.push(`/eventos/${event.id}`)} />
     </div>
   );
 }

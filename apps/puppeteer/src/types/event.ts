@@ -71,6 +71,26 @@ export const CreateEventBody = t.Object({
 export type CreateEventInput = Static<typeof CreateEventBody>;
 
 /**
+ * Body of an Event edit: everything its creator wrote, replaced as a whole.
+ * Leaving out the coordinates removes them. Whether it is hidden belongs to
+ * moderation, so it is not part of an edit.
+ */
+export const UpdateEventBody = t.Omit(CreateEventBody, ['isHidden']);
+export type UpdateEventInput = Static<typeof UpdateEventBody>;
+
+/**
+ * Body of an Event edit as sent: the new content, and in `expected` the content the
+ * editor was opened with, so an edit never undoes one it has not seen.
+ */
+export const EditEventBody = t.Object({ ...UpdateEventBody.properties, expected: UpdateEventBody });
+export type EditEventInput = Static<typeof EditEventBody>;
+
+/** What an edit replaces in a stored Event; `coordinates: null` removes them. */
+export type EventContent = Pick<Event, 'title' | 'description' | 'location' | 'schedule' | 'tags' | 'links'> & {
+  coordinates: { latitude: number; longitude: number } | null;
+};
+
+/**
  * An Event as one viewer sees it: with its banner Image resolved for that viewer
  * (absent when the Event never had a banner).
  */

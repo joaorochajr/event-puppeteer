@@ -1,7 +1,7 @@
 import type { Organization } from '../types/organization.ts';
 import type { User, NewUser, UserUpdate, UserAccount, UserRole } from '../types/user.ts';
 import type { Tag, LinkLabel } from '../types/tag.ts';
-import type { Event } from '../types/event.ts';
+import type { Event, EventContent } from '../types/event.ts';
 import type { Vote } from '../types/vote.ts';
 import type { Heartbeat, DeviceLog, DeviceTelemetry } from '../types/telemetry.ts';
 import type { Command } from '../types/command.ts';
@@ -76,6 +76,9 @@ export interface LinkLabelRepository {
   findByName(name: string): Promise<LinkLabel | null>;
 }
 
+/** Why an Event's content was not replaced. */
+export type ReplaceContentFailure = 'not-found' | 'changed';
+
 export interface EventRepository {
   create(event: Event): Promise<Event>;
   getById(id: string): Promise<Event | null>;
@@ -92,6 +95,12 @@ export interface EventRepository {
    */
   softDeleteByCreator(creatorId: string): Promise<number>;
   update(id: string, updates: Partial<Event>): Promise<Event | null>;
+  /**
+   * Replaces what the creator wrote (see {@link EventContent}); the rest of the
+   * Event is kept. Nothing is written, and the error says why, when there is no Event
+   * `id`, it is deleted, or it no longer says `expected`.
+   */
+  replaceContent(id: string, expected: EventContent, content: EventContent): Promise<Result<Event, ReplaceContentFailure>>;
 }
 
 export interface VoteRepository {

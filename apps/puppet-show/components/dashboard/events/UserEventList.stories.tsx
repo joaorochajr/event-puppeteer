@@ -38,6 +38,7 @@ const meta = {
   decorators: [(Story) => <div className="dash-main"><Story /></div>],
   args: {
     state: { status: "ready", events: EVENTS },
+    orgId: null,
     onDelete: fn(),
     onRetry: fn(),
   },
@@ -58,10 +59,19 @@ export const Loaded: Story = {
     await expect(canvas.getByText("21/11/2026, a partir de 09:00")).toBeInTheDocument();
     await expect(canvas.getByText("01/10/2026, dia todo")).toBeInTheDocument();
     await expect(canvas.getByRole("link", { name: "Ver página de Feira de Ciências" })).toHaveAttribute("href", "/eventos/evt-1");
-    await expect(canvas.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: "Editar Feira de Ciências" })).toHaveAttribute("href", "/eventos/evt-1/editar");
 
     await userEvent.click(canvas.getByRole("button", { name: "Excluir Venda de rifas" }));
     await expect(args.onDelete).toHaveBeenCalledWith(EVENTS[2]);
+  },
+};
+
+/** A Superadmin managing an organization other than the public one: the links name it. */
+export const OtherOrganization: Story = {
+  args: { orgId: "org-2" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "Ver página de Feira de Ciências" })).toHaveAttribute("href", "/eventos/evt-1?org=org-2");
+    await expect(canvas.getByRole("link", { name: "Editar Feira de Ciências" })).toHaveAttribute("href", "/eventos/evt-1/editar?org=org-2");
   },
 };
 

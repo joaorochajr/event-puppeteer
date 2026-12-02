@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Drawer } from "@/components/ui/Drawer";
 import { StatusMessage } from "@/components/ui/Feedback";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { FeedOrgId } from "@/hooks/useEvents";
 import { api, ApiErrorMessage } from "@/lib/api/client";
 import { Freshness } from "@/lib/query/options";
 import { LoadedQuery } from "@/lib/query/loaded";
@@ -108,6 +109,7 @@ export function DashboardEventsContainer() {
 
       <UserEventList
         state={state}
+        orgId={orgId === FeedOrgId(user) ? null : orgId}
         onDelete={(event) => { setNotice(""); setDeleteError(""); setDeleting(event); }}
         onRetry={events.reload}
       />

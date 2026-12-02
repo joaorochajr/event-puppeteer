@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AppIO } from '../io/index.ts';
-import type { CreateEventInput, Event, EventView } from '../types/event.ts';
+import type { CreateEventInput, Event, EventView, EditEventInput, EventContent, UpdateEventInput } from '../types/event.ts';
 import { requireAuth } from './users.ts';
 import { organizationOf, type User } from '../types/user.ts';
 import { hasAtLeastRole } from '../utils/roles.ts';
@@ -17,17 +17,32 @@ function isEventExpired(event: Event): boolean {
   return latestDateStr < today;
 }
 
+/** @throws BAD_REQUEST when a day has an end time without a start time, or only one coordinate is given. */
+function assertValidContent(body: UpdateEventInput): void {
+  if (body.schedule.some(entry => entry.endTime && !entry.startTime)) throw new Error('BAD_REQUEST');
+  if ((body.latitude === undefined) !== (body.longitude === undefined)) throw new Error('BAD_REQUEST');
+}
+
+/** `body` as the stored content of Event `eventId`. */
+function contentFor(eventId: string, body: UpdateEventInput): EventContent {
+  return {
+    title: body.title,
+    description: body.description,
+    location: body.location,
+    coordinates: body.latitude !== undefined && body.longitude !== undefined ? { latitude: body.latitude, longitude: body.longitude } : null,
+    schedule: body.schedule.map(entry => ({ eventId, ...entry })),
+    tags: body.tags.map(tag => ({ eventId, ...tag })),
+    links: body.links.map(link => ({ eventId, ...link }))
+  };
+}
+
 export async function createEventHandler(request: Request, orgId: string, body: CreateEventInput, io: AppIO) {
   const actor = await requireAuth(request, io);
   if (organizationOf(actor) !== orgId && actor.role !== 'Superadmin') {
     throw new Error('FORBIDDEN');
   }
 
-  for (const entry of body.schedule) {
-    if (entry.endTime && !entry.startTime) {
-      throw new Error('BAD_REQUEST');
-    }
-  }
+  assertValidContent(body);
 
   const event: Event = {
     id: randomUUID(),
@@ -148,4 +163,27 @@ export async function deleteEventHandler(request: Request, orgId: string, eventI
   const deletedEvent = await io.eventRepo.softDelete(eventId);
   if (!deletedEvent) throw new Error('NOT_FOUND');
   return deletedEvent;
+}
+
+/**
+ * Replaces what an Event says (title, description, place, coordinates, schedule,
+ * Tags and links) with `body`. Its creator and Superadmins may edit it; whether
+ * it is hidden, its banner, Votes and Reports are kept.
+ * @throws UNAUTHORIZED without a valid session.
+ * @throws NOT_FOUND when the Event doesn't exist, belongs to another Organization or is deleted.
+ * @throws FORBIDDEN when the actor is neither its creator nor a Superadmin.
+ * @throws EVENT_CHANGED when the Event no longer says `body.expected` (someone edited it meanwhile).
+ * @throws BAD_REQUEST when a day has an end time without a start time, or only one coordinate is given.
+ */
+export async function updateEventHandler(request: Request, orgId: string, eventId: string, body: EditEventInput, io: AppIO): Promise<Event> {
+  const actor = await requireAuth(request, io);
+  const current = await io.eventRepo.getById(eventId);
+  if (!current || current.organizationId !== orgId || current.isDeleted) throw new Error('NOT_FOUND');
+  if (current.creatorId !== actor.id && actor.role !== 'Superadmin') throw new Error('FORBIDDEN');
+
+  assertValidContent(body);
+
+  const edited = await io.eventRepo.replaceContent(eventId, contentFor(eventId, body.expected), contentFor(eventId, body));
+  if (!edited.ok) throw new Error(edited.error === 'changed' ? 'EVENT_CHANGED' : 'NOT_FOUND');
+  return edited.value;
 }

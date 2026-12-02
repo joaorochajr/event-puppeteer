@@ -28,6 +28,8 @@ const meta = {
     today: "2026-10-08",
     busy: false,
     generalError: "",
+    mode: "create",
+    keptDates: [],
     initialData: EMPTY_EVENT_FORM_DATA,
     initialStep: 0,
     onDraftChange: fn(),
@@ -186,7 +188,6 @@ export const PublishFullEvent: Story = {
       location: "Pavilhão de Aulas",
       latitude: -12.2,
       longitude: -38.97,
-      isHidden: false,
       schedule: [{ date: "2026-10-10" }, { date: "2026-10-12", startTime: "09:00", endTime: "12:00", description: "Abertura e oficinas" }],
       tags: [{ tagId: "tag-tec", isFreeForm: false }, { tagId: "tag-drones", isFreeForm: true }],
       links: [{ labelId: "label-ins", url: "https://example.org/inscricao" }],
@@ -292,5 +293,67 @@ export const LongDayDescription: Story = {
     const text = canvas.getByLabelText("Atividades do dia (opcional)");
     await expect(text).toHaveDisplayValue(/Credenciamento/);
     await expect(text).toHaveAttribute("maxlength", "1000");
+  },
+};
+
+/**
+ * Editing an event under way: it starts filled in, the day already past stays
+ * valid (a new past day doesn't), the banner is left to the event's page and
+ * the last button saves the changes.
+ */
+export const Editing: Story = {
+  args: {
+    mode: "edit",
+    keptDates: ["2026-10-06"],
+    initialData: {
+      ...EMPTY_EVENT_FORM_DATA,
+      title: "Semana de Tecnologia",
+      description: "Palestras, minicursos e hackathon.",
+      location: "Auditório Central",
+      days: [
+        { key: "day-0", date: "2026-10-06", startTime: "08:00", endTime: "", description: "Abertura" },
+        { key: "day-1", date: "2026-10-09", startTime: "", endTime: "", description: "" },
+      ],
+      tags: [TAGS[0]],
+      links: [{ key: "link-0", labelId: "label-ins", url: "https://example.org/inscricao" }],
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByLabelText("Nome do evento")).toHaveValue("Semana de Tecnologia");
+    await userEvent.clear(canvas.getByLabelText("Nome do evento"));
+    await userEvent.type(canvas.getByLabelText("Nome do evento"), "Semana de Tecnologia 2026");
+    await userEvent.click(canvas.getByRole("button", { name: /Avançar/ }));
+
+    await expect(await canvas.findByRole("heading", { name: /Etapa 2 de 3/ })).toBeInTheDocument();
+    const dates = canvas.getAllByLabelText("Data");
+    await expect(dates[0]).toHaveValue("2026-10-06");
+    await userEvent.click(canvas.getByRole("button", { name: /Avançar/ }));
+    await expect(await canvas.findByRole("heading", { name: /Etapa 3 de 3/ })).toBeInTheDocument();
+
+    await expect(canvas.queryByLabelText("Escolher imagem para o banner do evento")).not.toBeInTheDocument();
+    await expect(canvas.getByText(/O banner é trocado na página do evento/)).toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: /Publicar evento/ })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: /Salvar alterações/ }));
+    await expect(args.onSubmit).toHaveBeenCalledWith({
+      title: "Semana de Tecnologia 2026",
+      description: "Palestras, minicursos e hackathon.",
+      location: "Auditório Central",
+      schedule: [{ date: "2026-10-06", startTime: "08:00", description: "Abertura" }, { date: "2026-10-09" }],
+      tags: [{ tagId: TAGS[0].id, isFreeForm: !TAGS[0].isSystemDefined }],
+      links: [{ labelId: "label-ins", url: "https://example.org/inscricao" }],
+    }, null);
+  },
+};
+
+/** Editing: a past date the event didn't have is still refused. */
+export const EditingNewPastDate: Story = {
+  args: { ...Editing.args },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Avançar/ }));
+    const dates = await canvas.findAllByLabelText("Data");
+    SetDate(dates[1], "2026-10-05");
+    await userEvent.click(canvas.getByRole("button", { name: /Avançar/ }));
+    await expect(dates[1]).toHaveAccessibleDescription(/anterior a hoje/);
+    await expect(dates[0]).not.toHaveAccessibleDescription(/anterior a hoje/);
   },
 };

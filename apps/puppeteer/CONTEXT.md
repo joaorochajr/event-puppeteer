@@ -11,7 +11,7 @@ The multi-tenancy boundary. Groups users, devices, and events together. Each org
 _Avoid_: Tenant, company, institution
 
 **Event**:
-An institutional occasion (conference, workshop, lecture) created by a user within an organization. Displayed on kiosk devices in rotation weighted by votes and temporal relevance.
+An institutional occasion (conference, workshop, lecture) created by a user within an organization. Displayed on kiosk devices in rotation weighted by votes and temporal relevance. Its creator and Superadmins may edit what it says, unless someone else edited it since they opened it (everything but the banner, which has its own upload, and whether it is hidden, which belongs to moderation).
 _Avoid_: Activity, session, post
 
 **Device**:

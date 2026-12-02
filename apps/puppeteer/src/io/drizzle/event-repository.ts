@@ -1,11 +1,21 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { EventRepository } from '../index.ts';
+import type { EventRepository, ReplaceContentFailure } from '../index.ts';
 import type { Event, EventContent } from '../../types/event.ts';
 import { event } from '../../db/schema.ts';
 import type { Database } from '../../db/index.ts';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { err, ok, type Result } from '../../utils/result.ts';
 
 type EventRow = typeof event.$inferSelect;
+
+/** What an edit replaces, as stored in `row`. */
+function contentOf({ title, description, location, latitude, longitude, schedule, tags, links }: EventRow): EventContent {
+  return {
+    title, description, location, schedule, tags, links,
+    coordinates: latitude === null || longitude === null ? null : { latitude, longitude }
+  };
+}
 
 /** Events stored in the `event` table. */
 export class DrizzleEventRepository implements EventRepository {
@@ -62,14 +72,22 @@ export class DrizzleEventRepository implements EventRepository {
     return row ? this.mapToDomain(row) : null;
   }
 
-  async replaceContent(id: string, content: EventContent): Promise<Event | null> {
-    const { coordinates, ...rest } = content;
-    const rows = await this.db.update(event)
-      .set({ ...rest, latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null })
-      .where(eq(event.id, id))
-      .returning();
-    const row = rows[0];
-    return row ? this.mapToDomain(row) : null;
+  async replaceContent(id: string, expected: EventContent, content: EventContent): Promise<Result<Event, ReplaceContentFailure>> {
+    return this.db.transaction(async (tx) => {
+      const found = (await tx.select().from(event).where(and(eq(event.id, id), eq(event.isDeleted, false))).for('update'))[0];
+      if (found === undefined) return err('not-found');
+      if (!isDeepStrictEqual(contentOf(found), expected)) return err('changed');
+      const { coordinates, ...rest } = content;
+      const row = (await tx.update(event)
+        .set({
+          ...rest,
+          latitude: coordinates === null ? null : coordinates.latitude,
+          longitude: coordinates === null ? null : coordinates.longitude
+        })
+        .where(eq(event.id, id))
+        .returning())[0];
+      return row === undefined ? err('not-found') : ok(this.mapToDomain(row));
+    });
   }
 
   /**

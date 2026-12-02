@@ -9,6 +9,7 @@ import Link from "next/link";
 import { MdArrowBack } from "react-icons/md";
 import { EventDetailsContainer } from "@/components/events/EventDetailsContainer";
 import { EventMetadata, UNKNOWN_EVENT_METADATA } from "@/components/events/eventMetadata";
+import { OrgParam } from "@/lib/eventPath";
 import { PublicEvent } from "@/lib/api/public";
 
 /** Absolute address of `/eventos/<id>`, or `null` when `NEXT_PUBLIC_SITE_URL` is missing or invalid. */
@@ -41,6 +42,7 @@ export async function generateMetadata(props: PageProps<"/eventos/[id]">): Promi
 /** Back link to the feed plus the event, loaded in the browser (it depends on the session). */
 export default async function EventPage(props: PageProps<"/eventos/[id]">) {
   const { id } = await props.params;
+  const { org } = await props.searchParams;
 
   return (
     <main className="w-full px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
@@ -50,7 +52,7 @@ export default async function EventPage(props: PageProps<"/eventos/[id]">) {
           Voltar ao mural
         </Link>
 
-        <EventDetailsContainer eventId={id} />
+        <EventDetailsContainer eventId={id} orgId={OrgParam(org)} />
       </div>
     </main>
   );

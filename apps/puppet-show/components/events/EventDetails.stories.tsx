@@ -39,7 +39,7 @@ const meta = {
     canModerate: false,
     isCreator: false,
     canDelete: false,
-    canEdit: false,
+    editHref: null,
     reported: false,
     loginPrompt: null,
     loginRedirect: "/eventos/evt-1",
@@ -113,7 +113,7 @@ export const PendingBanner: Story = {
 
 /** The creator: "Editar evento" heads the page, "Excluir", no report. */
 export const Creator: Story = {
-  args: { isCreator: true, canDelete: true, canEdit: true },
+  args: { isCreator: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar` },
   play: async ({ canvas, args }) => {
     await expect(canvas.getByRole("link", { name: "Editar evento" })).toHaveAttribute("href", "/eventos/evt-1/editar");
     await expect(canvas.queryByRole("button", { name: "Denunciar" })).toBeNull();
@@ -124,7 +124,7 @@ export const Creator: Story = {
 
 /** A Superadmin who did not create the event: "Editar evento", "Excluir" and "Denunciar" all show. */
 export const SuperadminNotCreator: Story = {
-  args: { canModerate: true, canDelete: true, canEdit: true },
+  args: { canModerate: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar` },
   play: async ({ canvas, args }) => {
     await expect(canvas.getByRole("link", { name: "Editar evento" })).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Denunciar" })).toBeInTheDocument();
@@ -135,7 +135,7 @@ export const SuperadminNotCreator: Story = {
 
 /** The creator of an event with a banner can remove it, or pick another one to crop. */
 export const CreatorWithBanner: Story = {
-  args: { isCreator: true, canDelete: true, canEdit: true, event: { ...EVENT, banner: APPROVED_BANNER } },
+  args: { isCreator: true, canDelete: true, editHref: `/eventos/${EVENT.id}/editar`, event: { ...EVENT, banner: APPROVED_BANNER } },
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByText("Trocar ou remover o banner"));
     await expect(canvas.getByLabelText("Escolher imagem para o banner do evento")).toBeInTheDocument();

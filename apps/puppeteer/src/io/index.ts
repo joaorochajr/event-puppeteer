@@ -64,6 +64,9 @@ export interface LinkLabelRepository {
   findByName(name: string): Promise<LinkLabel | null>;
 }
 
+/** Why an Event's content was not replaced. */
+export type ReplaceContentFailure = 'not-found' | 'changed';
+
 export interface EventRepository {
   create(event: Event): Promise<Event>;
   getById(id: string): Promise<Event | null>;
@@ -82,9 +85,10 @@ export interface EventRepository {
   update(id: string, updates: Partial<Event>): Promise<Event | null>;
   /**
    * Replaces what the creator wrote (see {@link EventContent}); the rest of the
-   * Event is kept. `null` when there is no Event `id`.
+   * Event is kept. Nothing is written, and the error says why, when there is no Event
+   * `id`, it is deleted, or it no longer says `expected`.
    */
-  replaceContent(id: string, content: EventContent): Promise<Event | null>;
+  replaceContent(id: string, expected: EventContent, content: EventContent): Promise<Result<Event, ReplaceContentFailure>>;
 }
 
 export interface VoteRepository {

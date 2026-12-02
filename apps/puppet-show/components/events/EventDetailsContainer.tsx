@@ -14,6 +14,7 @@ import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { FeedOrgId } from "@/hooks/useEvents";
 import { api, ApiErrorMessage, type ApiError } from "@/lib/api/client";
+import { EventEditPath, EventPath } from "@/lib/eventPath";
 import { MISSING_ORG_MESSAGE } from "@/lib/api/session";
 import { UserOrgId, type EventWithVotes, type LinkLabel, type Tag, type User } from "@/lib/api/schemas";
 import { ToEventDetail, type EventDetail } from "@/lib/api/mappers";
@@ -40,6 +41,8 @@ export const ALREADY_REPORTED_MESSAGE = "Você já denunciou este evento.";
 
 export type EventDetailsContainerProps = {
   eventId: string;
+  /** Organization named in the address; `null` for the viewer\'s feed organization. */
+  orgId: string | null;
 };
 
 /** Whether `user` may hide/unhide events of `orgId`. */
@@ -91,11 +94,11 @@ type Confirm = "hide" | "delete" | null;
  * (for names), the organization's report threshold and, for a logged-in
  * viewer, whether they liked and whether they already reported it.
  */
-export function EventDetailsContainer({ eventId }: EventDetailsContainerProps) {
+export function EventDetailsContainer({ eventId, orgId: namedOrgId }: EventDetailsContainerProps) {
   const router = useRouter();
   const client = useQueryClient();
   const { state: auth, user } = useAuth();
-  const orgId = FeedOrgId(user);
+  const orgId = namedOrgId !== null ? namedOrgId : FeedOrgId(user);
   const viewerId = user === null ? null : user.id;
   const ready = auth.status === "anonymous" || auth.status === "authenticated";
   const enabled = ready && orgId !== null;
@@ -313,10 +316,10 @@ export function EventDetailsContainer({ eventId }: EventDetailsContainerProps) {
         canModerate={CanModerate(user, org)}
         isCreator={viewerId !== null && detail.creatorId === viewerId}
         canDelete={canChange}
-        canEdit={canChange}
+        editHref={canChange ? EventEditPath({ id: detail.id, orgId: namedOrgId }) : null}
         reported={reported}
         loginPrompt={loginPrompt}
-        loginRedirect={`/eventos/${detail.id}`}
+        loginRedirect={EventPath({ id: detail.id, orgId: namedOrgId })}
         notice={notice}
         error={error === "" ? organizationError : error}
         onToggleLike={() => void toggleLike()}

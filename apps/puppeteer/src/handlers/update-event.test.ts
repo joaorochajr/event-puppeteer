@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createEventHandler, deleteEventHandler, getEventHandler, updateEventHandler } from './events.ts';
 import { registerVerified } from '../test-support.ts';
 import { createInMemoryIO } from '../io/in-memory.ts';
-import type { UpdateEventInput } from '../types/event.ts';
+import type { EditEventInput } from '../types/event.ts';
 
 /** An Organization with the creator of one Event (with coordinates), a colleague and a Superadmin. */
 async function Setup() {
@@ -31,13 +31,19 @@ async function Setup() {
 }
 
 /** A full edit without coordinates. */
-const EDIT: UpdateEventInput = {
+const EDIT: EditEventInput = {
   title: 'Feira de Robótica',
   description: 'Nova descrição',
   location: 'Auditório',
   schedule: [{ date: '2100-10-02', startTime: '10:00', endTime: '12:00', description: 'Abertura' }, { date: '2100-10-03' }],
   tags: [{ tagId: 't2', isFreeForm: true }],
-  links: []
+  links: [],
+  expected: {
+    title: 'Feira', description: 'Original', location: 'Pavilhão', latitude: -12.2, longitude: -38.9,
+    schedule: [{ date: '2100-10-01', startTime: '09:00' }],
+    tags: [{ tagId: 't1', isFreeForm: false }],
+    links: [{ labelId: 'l1', url: 'https://example.org/a' }]
+  }
 };
 
 test('Editing an Event', async (t) => {
@@ -111,5 +117,19 @@ test('Editing an Event', async (t) => {
     await io.eventRepo.update(event.id, { isHidden: true });
     const edited = await updateEventHandler(as(creator.token), org.id, event.id, EDIT, io);
     assert.equal(edited.isHidden, true);
+  });
+
+  await t.test('an edit that started from content someone replaced meanwhile is refused', async () => {
+    const { io, org, event, as, creator, superadmin } = await Setup();
+    await updateEventHandler(as(superadmin.token), org.id, event.id, { ...EDIT, title: 'Primeira edição' }, io);
+    await assert.rejects(updateEventHandler(as(creator.token), org.id, event.id, EDIT, io), /EVENT_CHANGED/);
+    assert.equal((await io.eventRepo.getById(event.id))?.title, 'Primeira edição');
+  });
+
+  await t.test('the repository does not edit a deleted Event', async () => {
+    const { io, event } = await Setup();
+    await io.eventRepo.softDelete(event.id);
+    const content = { title: 'X', description: 'X', location: 'X', coordinates: null, schedule: [], tags: [], links: [] };
+    assert.deepEqual(await io.eventRepo.replaceContent(event.id, content, content), { ok: false, error: 'not-found' });
   });
 });

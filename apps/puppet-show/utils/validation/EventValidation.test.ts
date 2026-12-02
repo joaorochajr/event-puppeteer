@@ -7,9 +7,9 @@
 import { describe, expect, test } from "vitest";
 import type { Event } from "@/lib/api/schemas";
 import {
-  ErrorsOfStep, HasEventErrors, IsHttpUrl, StepOfField, ToCreateEventInput, ValidateBasics,
+  ErrorsOfStep, HasEventErrors, IsHttpUrl, StepOfField, ToEventContent, ValidateBasics,
   ValidateCoordinates, ValidateEvent, ValidateLinks, ValidateNewTag, ValidateSchedule,
-  DAY_DESCRIPTION_MAX, EventToFormData, type DayEntryForm, type EventFormData,
+  DAY_DESCRIPTION_MAX, ContentOf, EventToFormData, type DayEntryForm, type EventFormData,
 } from "./EventValidation";
 
 const TODAY = "2026-10-08";
@@ -121,7 +121,7 @@ describe("ValidateSchedule", () => {
 
   test("the payload carries a day's trimmed description and leaves out an empty one", () => {
     const form = { ...ValidForm(), days: [Day("2026-10-11", "", "", "  Oficinas  "), Day("2026-10-10", "", "", "   ")] };
-    expect(ToCreateEventInput(form).schedule).toEqual([{ date: "2026-10-10" }, { date: "2026-10-11", description: "Oficinas" }]);
+    expect(ToEventContent(form).schedule).toEqual([{ date: "2026-10-10" }, { date: "2026-10-11", description: "Oficinas" }]);
   });
 
   test("a past date the edited event already had stays valid; other past dates don't", () => {
@@ -184,13 +184,12 @@ describe("ValidateEvent and steps", () => {
   });
 });
 
-describe("ToCreateEventInput", () => {
+describe("ToEventContent", () => {
   test("minimal event: optional fields left out, visible", () => {
-    expect(ToCreateEventInput({ ...ValidForm(), days: [Day("2026-10-10")] })).toEqual({
+    expect(ToEventContent({ ...ValidForm(), days: [Day("2026-10-10")] })).toEqual({
       title: "Feira de Robótica",
       description: "Exposição de robôs feitos pelos estudantes.",
       location: "Pavilhão de Aulas",
-      isHidden: false,
       schedule: [{ date: "2026-10-10" }],
       tags: [],
       links: [],
@@ -198,7 +197,7 @@ describe("ToCreateEventInput", () => {
   });
 
   test("full event: trimmed text, numeric coordinates, sorted days, tag kinds and links", () => {
-    const input = ToCreateEventInput({
+    const input = ToEventContent({
       title: "  Feira  ",
       description: " Descrição longa o bastante ",
       location: " Pavilhão ",
@@ -219,7 +218,6 @@ describe("ToCreateEventInput", () => {
       location: "Pavilhão",
       latitude: -12.2,
       longitude: -38.96,
-      isHidden: false,
       schedule: [
         { date: "2026-10-10", startTime: "09:00", endTime: "12:00" },
         { date: "2026-10-12", startTime: "14:00" },
@@ -262,8 +260,8 @@ describe("EventToFormData", () => {
       },
     });
     if (!data.ok) return;
-    expect(ToCreateEventInput(data.value)).toEqual({
-      title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: -12.2, longitude: -38.97, isHidden: false,
+    expect(ToEventContent(data.value)).toEqual({
+      title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: -12.2, longitude: -38.97,
       schedule: [{ date: "2026-10-10" }, { date: "2026-10-12", startTime: "09:00", description: "Oficinas" }],
       tags: [{ tagId: "tag-tec", isFreeForm: false }, { tagId: "tag-drones", isFreeForm: true }],
       links: [{ labelId: "label-ins", url: "https://example.org/inscricao" }],
@@ -277,5 +275,12 @@ describe("EventToFormData", () => {
 
   test("a tag missing from the catalog is an error", () => {
     expect(EventToFormData(EVENT, [CATALOG[0]])).toEqual({ ok: false, error: expect.stringMatching(/tag-drones/) });
+  });
+
+  test("keeps the kind a tag had when the event was written, so saving unchanged sends the same tags", () => {
+    const promoted = CATALOG.map((tag) => ({ ...tag, isSystemDefined: true }));
+    const data = EventToFormData(EVENT, promoted);
+    if (!data.ok) return expect.unreachable(data.error);
+    expect(ToEventContent(data.value).tags).toEqual(ContentOf(EVENT).tags);
   });
 });

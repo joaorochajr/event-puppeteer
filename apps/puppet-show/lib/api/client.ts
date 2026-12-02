@@ -21,7 +21,7 @@ import {
   DeviceTelemetryResponseSchema, EventSchema, EventWithVotesSchema, FeedEventSchema, ImageDecisionSchema, ImageReviewItemSchema,
   ImageViewSchema, LinkLabelSchema, LoginResponseSchema, OrganizationSchema, RegisterResponseSchema, ReportSchema, ReportStatusSchema,
   ScreeningPolicyResponseSchema, ScreeningPolicySchema, SuccessSchema, TagSchema, UpdateUploadGrantSchema, UserSchema, VoteResponseSchema, VoteStatusSchema,
-  type CreateCommandInput, type CreateEventInput, type UpdateEventInput, type OrgRole, type OrganizationInput, type ReportReason, type ScreeningPolicy,
+  type CreateCommandInput, type CreateEventInput, type EditEventInput, type OrgRole, type OrganizationInput, type ReportReason, type ScreeningPolicy,
 } from "./schemas";
 
 /** Same-origin prefix that `next.config.ts` proxies to Puppeteer. */
@@ -218,8 +218,8 @@ export const api = {
       Request(EventWithVotesSchema, "GET", `/organizations/${seg(orgId)}/events/${seg(eventId)}`),
     create: (orgId: string, body: CreateEventInput) =>
       Request(EventSchema, "POST", `/organizations/${seg(orgId)}/events`, body),
-    /** Replaces what the event says; its creator or a Superadmin. */
-    update: (orgId: string, eventId: string, body: UpdateEventInput) =>
+    /** Replaces what the event says; its creator or a Superadmin. 409 when it changed meanwhile. */
+    update: (orgId: string, eventId: string, body: EditEventInput) =>
       Request(EventSchema, "PUT", `/organizations/${seg(orgId)}/events/${seg(eventId)}`, body),
     /** Soft delete; creator or Superadmin. */
     delete: (orgId: string, eventId: string) =>

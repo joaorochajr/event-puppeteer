@@ -31,7 +31,7 @@ import { UserSchema, RegisterBody, LoginBody, ChangeRoleBody, ResendVerification
 import { registerHandler, loginHandler, meHandler, verifyEmailHandler, confirmEmailHandler, resendVerificationHandler, requestPasswordResetHandler, resetPasswordHandler } from './handlers/auth.ts';
 import { listOrgUsersHandler, assignRoleHandler, removeUserHandler } from './handlers/users.ts';
 import { TagSchema, CreateTagBody, LinkLabelSchema, CreateLinkLabelBody } from './types/tag.ts';
-import { EventSchema, EventViewSchema, CreateEventBody, UpdateEventBody, FeedEventSchema, EventWithVotesSchema } from './types/event.ts';
+import { EventSchema, EventViewSchema, CreateEventBody, EditEventBody, FeedEventSchema, EventWithVotesSchema } from './types/event.ts';
 import { connectDeviceHandler, getCurrentDeviceHandler, listPendingDevicesGlobalHandler, listPendingDevicesOrgHandler, listActiveDevicesOrgHandler, getDeviceHandler, approveDeviceHandler, rejectDeviceHandler } from './handlers/devices.ts';
 import { PublicDeviceSchema, ConnectDeviceBody, ApproveDeviceBody } from './types/device.ts';
 import { heartbeatHandler, postLogHandler, postTelemetryHandler, pullPendingCommandsHandler, ackCommandHandler, completeCommandHandler, getDeviceStatusHandler, getDeviceLogsHandler, getDetailedTelemetryHandler, sendCommandHandler, requestTelemetryHandler, listCommandsHandler, requestUpdateUploadHandler, downloadUpdateBinaryHandler, resendWakeupHandler } from './handlers/telemetry.ts';
@@ -180,6 +180,10 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
       if (message === 'TAG_EXISTS') {
         set.status = 409;
         return { error: 'Tag already exists' };
+      }
+      if (message === 'EVENT_CHANGED') {
+        set.status = 409;
+        return { error: 'The Event changed since it was opened for editing' };
       }
       if (message === 'COMMAND_NOT_RESENDABLE') {
         set.status = 409;
@@ -883,12 +887,12 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
               return await updateEventHandler(request, id, eventId, body, io);
             }, {
               params: t.Object({ id: t.String(), eventId: t.String() }),
-              body: UpdateEventBody,
+              body: EditEventBody,
               response: EventSchema,
               detail: {
                 tags: ['Events'],
                 summary: 'Edit an Event',
-                description: 'Its creator or a Superadmin replaces title, description, location, coordinates (left out = removed), schedule, Tags and links as a whole. Whether it is hidden, its banner, Votes and Reports are kept. 404 for a deleted Event or one of another Organization; 400 for an end time without a start time or a single coordinate.',
+                description: 'Its creator or a Superadmin replaces title, description, location, coordinates (left out = removed), schedule, Tags and links as a whole. Whether it is hidden, its banner, Votes and Reports are kept. 404 for a deleted Event or one of another Organization; 400 for an end time without a start time or a single coordinate; 409 when the Event no longer says `expected`, the content the editor was opened with.',
                 security: asUser
               }
             })

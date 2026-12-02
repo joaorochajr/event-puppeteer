@@ -152,6 +152,9 @@ export type CreateEventInput = {
  */
 export type UpdateEventInput = Omit<CreateEventInput, "isHidden">;
 
+/** An edit as sent; `expected` is the content the editor was opened with (409 when the event no longer says it). */
+export type EditEventInput = UpdateEventInput & { expected: UpdateEventInput };
+
 /** System-wide tag. Only `isSystemDefined` tags are shown publicly; the rest are free-form suggestions. */
 export const TagSchema = z.object({ id: z.string(), name: z.string(), isSystemDefined: z.boolean() });
 export type Tag = z.infer<typeof TagSchema>;

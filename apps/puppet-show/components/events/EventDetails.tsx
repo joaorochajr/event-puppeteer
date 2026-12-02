@@ -52,8 +52,8 @@ export type EventDetailsProps = {
   isCreator: boolean;
   /** The viewer may delete the event: its creator or a Superadmin. */
   canDelete: boolean;
-  /** The viewer may edit the event (its creator or a Superadmin): "Editar evento" heads the page. */
-  canEdit: boolean;
+  /** Where the viewer edits the event (its creator or a Superadmin), so "Editar evento" heads the page; `null` when they may not. */
+  editHref: string | null;
   /** The viewer already reported this event (from the API's report status). */
   reported: boolean;
   /** Set after an anonymous visitor tried an action that needs an account. */
@@ -174,7 +174,7 @@ const STACKED = "min-h-16 flex-col gap-1 rounded-2xl px-1 text-[13px]";
 
 /** The details page body. */
 export function EventDetails({
-  event, likes, likeBusy = false, canModerate, isCreator, canDelete, canEdit, reported, loginPrompt, loginRedirect, notice, error,
+  event, likes, likeBusy = false, canModerate, isCreator, canDelete, editHref, reported, loginPrompt, loginRedirect, notice, error,
   onToggleLike, onShare, shareBusy, onReport, onHide, onUnhide, onDelete, bannerBusy, onReplaceBanner, onRemoveBanner, today,
 }: EventDetailsProps) {
   const dates = DatesTitle(event);
@@ -206,9 +206,9 @@ export function EventDetails({
         )}
 
         <header className="column gap-4">
-          {canEdit && (
+          {editHref !== null && (
             <Link
-              href={`/eventos/${encodeURIComponent(event.id)}/editar`}
+              href={editHref}
               className="button main focus-ring min-h-12 self-start rounded-2xl px-5 text-[15px]"
             >
               <MdEdit aria-hidden className="icon" />

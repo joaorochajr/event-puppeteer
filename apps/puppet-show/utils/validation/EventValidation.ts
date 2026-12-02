@@ -2,7 +2,7 @@
  * The event editor's data, its rules and how it becomes an API request.
  *
  * Everything here is pure: the editor validates with {@link ValidateEvent} and
- * builds the request body with {@link ToCreateEventInput}. Rules follow the spec
+ * builds the request body with {@link ToUpdateEventInput}. Rules follow the spec
  * and the API (an end time needs a start time; dates can't be in the past,
  * except the ones an edited event already had). {@link EventToFormData} fills
  * the editor with an existing event, to edit it.
@@ -15,7 +15,7 @@
  * @module
  */
 
-import type { CreateEventInput, Event, Tag } from "@/lib/api/schemas";
+import type { UpdateEventInput, Event, Tag } from "@/lib/api/schemas";
 import { Err, Ok, type Result } from "@/lib/result";
 
 /** One day of the schedule as typed in the form. Empty strings mean "not filled". */
@@ -233,11 +233,11 @@ export function HasEventErrors(errors: EventFormErrors): boolean {
 }
 
 /**
- * Builds the body of `POST /organizations/:id/events` from a form that passed
+ * What the event says, from a form that passed
  * {@link ValidateEvent}. Text is trimmed, empty optional fields are left out,
- * days are sent in date order and the event starts visible.
+ * days are in date order.
  */
-export function ToCreateEventInput(data: EventFormData): CreateEventInput {
+export function ToEventContent(data: EventFormData): UpdateEventInput {
   const latitude = data.latitude.trim();
   const longitude = data.longitude.trim();
 
@@ -246,7 +246,6 @@ export function ToCreateEventInput(data: EventFormData): CreateEventInput {
     description: data.description.trim(),
     location: data.location.trim(),
     ...(latitude !== "" && longitude !== "" ? { latitude: Number(latitude), longitude: Number(longitude) } : {}),
-    isHidden: false,
     schedule: [...data.days]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((day) => ({
@@ -263,15 +262,16 @@ export function ToCreateEventInput(data: EventFormData): CreateEventInput {
 /**
  * The editor filled with `event`, to edit it: days in date order, tags resolved
  * from `catalog` (`GET /tags`, free-form ones included) and no banner (it is
- * changed on the event's page). Row keys are `day-<i>` and `link-<i>`.
+ * changed on the event's page). A tag keeps the kind it had when the event was
+ * written, so saving without changes sends the same event. Row keys are `day-<i>` and `link-<i>`.
  * The error says which tag is missing from the catalog.
  */
 export function EventToFormData(event: Event, catalog: Tag[]): Result<EventFormData, string> {
   const tags: Tag[] = [];
-  for (const { tagId } of event.tags) {
+  for (const { tagId, isFreeForm } of event.tags) {
     const tag = catalog.find((known) => known.id === tagId);
     if (tag === undefined) return Err(`A tag ${tagId} do evento não está na lista de tags.`);
-    tags.push(tag);
+    tags.push({ ...tag, isSystemDefined: !isFreeForm });
   }
   return Ok({
     title: event.title,
@@ -292,4 +292,22 @@ export function EventToFormData(event: Event, catalog: Tag[]): Result<EventFormD
     links: event.links.map((link, index) => ({ key: `link-${index}`, labelId: link.labelId, url: link.url })),
     banner: null,
   });
+}
+
+/** What `event` says, as an edit sends it (no `eventId`s, absent optional fields left out). */
+export function ContentOf(event: Event): UpdateEventInput {
+  return {
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    ...(event.latitude !== undefined && event.longitude !== undefined ? { latitude: event.latitude, longitude: event.longitude } : {}),
+    schedule: event.schedule.map(({ date, startTime, endTime, description }) => ({
+      date,
+      ...(startTime !== undefined ? { startTime } : {}),
+      ...(endTime !== undefined ? { endTime } : {}),
+      ...(description !== undefined ? { description } : {}),
+    })),
+    tags: event.tags.map(({ tagId, isFreeForm }) => ({ tagId, isFreeForm })),
+    links: event.links.map(({ labelId, url }) => ({ labelId, url })),
+  };
 }

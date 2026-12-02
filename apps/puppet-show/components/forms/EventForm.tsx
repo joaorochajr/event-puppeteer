@@ -23,11 +23,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MdArrowForward } from "react-icons/md";
 import { ErrorAlert } from "@/components/ui/Feedback";
-import type { CreateEventInput, LinkLabel, Tag } from "@/lib/api/schemas";
+import type { UpdateEventInput, LinkLabel, Tag } from "@/lib/api/schemas";
 import type { Result } from "@/lib/result";
 import type { EventDraft } from "./EventDraftStorage";
 import {
-  ErrorsOfStep, EVENT_FORM_STEPS, HasEventErrors, StepOfField, ToCreateEventInput, ValidateEvent,
+  ErrorsOfStep, EVENT_FORM_STEPS, HasEventErrors, StepOfField, ToEventContent, ValidateEvent,
   type EventFormData, type EventFormErrors,
 } from "@/utils/validation/EventValidation";
 import { EventFormBasics, type Coordinates } from "./EventFormBasics";
@@ -59,9 +59,9 @@ export type EventFormProps = {
   onDraftChange?: (draft: EventDraft) => void;
   /**
    * Receives the request body once every rule passes, with the cropped banner to upload
-   * once the event exists (`null` for none, and always `null` when editing).
+   * once the event exists (`null` for none; an edited event starts without one).
    */
-  onSubmit: (input: CreateEventInput, banner: Blob | null) => void;
+  onSubmit: (input: UpdateEventInput, banner: Blob | null) => void;
   /** Shows a "Cancelar" button on the first step when given. */
   onCancel?: () => void;
   /** Creates (or finds) a free-form tag by name. */
@@ -135,7 +135,7 @@ const MODE_TEXT = {
   edit: { submit: "Salvar alterações", busy: "Salvando...", summary: "salvar" },
 } as const;
 
-/** A step-by-step editor that produces a `CreateEventInput`. */
+/** A step-by-step editor that produces a `UpdateEventInput`. */
 export function EventForm({
   mode, keptDates, tags, linkLabels, today, busy, generalError, initialData, initialStep, onDraftChange, onSubmit, onCancel, onCreateTag, onLocate,
 }: EventFormProps) {
@@ -222,7 +222,7 @@ export function EventForm({
       return;
     }
     setShowSummary(false);
-    onSubmit(ToCreateEventInput(data), mode === "edit" ? null : data.banner);
+    onSubmit(ToEventContent(data), data.banner);
   }
 
   function jumpToField(path: string) {

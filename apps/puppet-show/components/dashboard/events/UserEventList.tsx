@@ -18,6 +18,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MdDeleteOutline, MdEdit, MdEvent, MdOpenInNew } from "react-icons/md";
 import { ErrorAlert, LoadingMessage } from "@/components/ui/Feedback";
+import { EventEditPath, EventPath } from "@/lib/eventPath";
 import { FromISODate } from "@/utils/date";
 import type { OwnEvent, OwnEventStatus } from "./OwnEvents";
 
@@ -30,6 +31,8 @@ export type UserEventListState =
 /** Props of {@link UserEventList}. */
 export type UserEventListProps = {
   state: UserEventListState;
+  /** The events' organization when it isn't the viewer's feed organization; `null` otherwise. */
+  orgId: string | null;
   /** Asks to delete an event (the caller confirms first). */
   onDelete: (event: OwnEvent) => void;
   /** Loads the list again after an error. */
@@ -91,7 +94,7 @@ function CountLabel(count: number): string {
 }
 
 /** List of own events with loading, error and empty states. */
-export function UserEventList({ state, onDelete, onRetry }: UserEventListProps) {
+export function UserEventList({ state, orgId, onDelete, onRetry }: UserEventListProps) {
   const [filter, setFilter] = useState<Filter>("all");
 
   if (state.status === "loading") return <LoadingMessage>Carregando seus eventos...</LoadingMessage>;
@@ -166,11 +169,11 @@ export function UserEventList({ state, onDelete, onRetry }: UserEventListProps) 
                 </div>
 
                 <div className={`${COL_ACTIONS} flex justify-end gap-0.5`}>
-                  <Link href={`/eventos/${event.id}`} className="button ghost icon-only t2 focus-ring">
+                  <Link href={EventPath({ id: event.id, orgId })} className="button ghost icon-only t2 focus-ring">
                     <MdOpenInNew aria-hidden className="h-[18px] w-[18px]" />
                     <span className="sr-only">Ver página de {event.title}</span>
                   </Link>
-                  <Link href={`/eventos/${event.id}/editar`} className="button ghost icon-only t2 focus-ring">
+                  <Link href={EventEditPath({ id: event.id, orgId })} className="button ghost icon-only t2 focus-ring">
                     <MdEdit aria-hidden className="h-[18px] w-[18px]" />
                     <span className="sr-only">Editar {event.title}</span>
                   </Link>

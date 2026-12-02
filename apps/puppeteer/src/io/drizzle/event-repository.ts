@@ -1,6 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { EventRepository } from '../index.ts';
-import type { Event } from '../../types/event.ts';
+import type { Event, EventContent } from '../../types/event.ts';
 import { event } from '../../db/schema.ts';
 import type { Database } from '../../db/index.ts';
 import { randomUUID } from 'node:crypto';
@@ -56,6 +56,16 @@ export class DrizzleEventRepository implements EventRepository {
     const { createdAt, ...rest } = updates;
     const rows = await this.db.update(event)
       .set({ ...rest, ...(createdAt !== undefined ? { createdAt: new Date(createdAt) } : {}) })
+      .where(eq(event.id, id))
+      .returning();
+    const row = rows[0];
+    return row ? this.mapToDomain(row) : null;
+  }
+
+  async replaceContent(id: string, content: EventContent): Promise<Event | null> {
+    const { coordinates, ...rest } = content;
+    const rows = await this.db.update(event)
+      .set({ ...rest, latitude: coordinates?.latitude ?? null, longitude: coordinates?.longitude ?? null })
       .where(eq(event.id, id))
       .returning();
     const row = rows[0];

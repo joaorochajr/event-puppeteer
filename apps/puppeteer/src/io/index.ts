@@ -1,7 +1,7 @@
 import type { Organization } from '../types/organization.ts';
 import type { User, NewUser, UserUpdate } from '../types/user.ts';
 import type { Tag, LinkLabel } from '../types/tag.ts';
-import type { Event } from '../types/event.ts';
+import type { Event, EventContent } from '../types/event.ts';
 import type { Vote } from '../types/vote.ts';
 import type { Heartbeat, DeviceLog, DeviceTelemetry } from '../types/telemetry.ts';
 import type { Command } from '../types/command.ts';
@@ -80,6 +80,11 @@ export interface EventRepository {
    */
   softDeleteByCreator(creatorId: string): Promise<number>;
   update(id: string, updates: Partial<Event>): Promise<Event | null>;
+  /**
+   * Replaces what the creator wrote (see {@link EventContent}); the rest of the
+   * Event is kept. `null` when there is no Event `id`.
+   */
+  replaceContent(id: string, content: EventContent): Promise<Event | null>;
 }
 
 export interface VoteRepository {

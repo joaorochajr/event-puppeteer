@@ -130,14 +130,6 @@ importers:
         specifier: ^5.0.3
         version: 5.0.3(@types/node@26.5.1)(@vitest/browser@5.0.3)(@vitest/browser-playwright@5.0.3)(@vitest/coverage-v8@5.0.3)(@vitest/ui@5.0.3)(vite@8.3.3(@types/node@20.19.43)(tsx@4.23.15))
 
-  apps/puppet-show/.next: {}
-
-  apps/puppet-show/.next/build: {}
-
-  apps/puppet-show/.next/dev: {}
-
-  apps/puppet-show/.next/dev/build: {}
-
   apps/puppeteer:
     dependencies:
       '@better-auth/drizzle-adapter':

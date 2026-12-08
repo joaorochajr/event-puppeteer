@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp, boolean, integer, doublePrecision, jsonb, primaryKey, check, index } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { DayEntry, EventTag, EventLink } from "../types/event.ts";
+import type { DayEntry, EventTag, EventLink, AiFinding } from "../types/event.ts";
 import type { ScreeningScores } from "../types/image.ts";
 
 export const organization = pgTable("organization", {
@@ -104,10 +104,22 @@ export const event = pgTable("event", {
 	isHidden: boolean("isHidden").notNull().default(false),
 	isDeleted: boolean("isDeleted").notNull().default(false),
 	createdAt: timestamp("createdAt").notNull(),
+	/** Set when the creator edits the Event. */
+	updatedAt: timestamp("updatedAt"),
+	/** Event Review: 'approved' (public), 'in_review' (waiting for a person) or 'rejected'. */
+	reviewState: text("reviewState").notNull().default('approved'),
 	schedule: jsonb("schedule").$type<DayEntry[]>().notNull(),
 	tags: jsonb("tags").$type<EventTag[]>().notNull(),
-	links: jsonb("links").$type<EventLink[]>().notNull()
-});
+	links: jsonb("links").$type<EventLink[]>().notNull(),
+	/** The AI review's finding on the text and on the latest banner (null before a check, or without a banner). */
+	reviewText: jsonb("reviewText").$type<AiFinding>(),
+	reviewBanner: jsonb("reviewBanner").$type<AiFinding>(),
+	/** Who decided the Event in Event Review, and when. */
+	reviewDecidedBy: text("reviewDecidedBy").references(() => user.id),
+	reviewDecidedAt: timestamp("reviewDecidedAt")
+}, (t) => [
+	check("event_review_state", sql`${t.reviewState} IN ('approved', 'in_review', 'rejected')`)
+]);
 
 export const vote = pgTable("vote", {
 	userId: text("userId").notNull().references(() => user.id),

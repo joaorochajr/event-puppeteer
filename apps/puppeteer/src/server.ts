@@ -31,7 +31,7 @@ import { UserSchema, RegisterBody, LoginBody, ChangeRoleBody, ResendVerification
 import { registerHandler, loginHandler, meHandler, verifyEmailHandler, confirmEmailHandler, resendVerificationHandler, requestPasswordResetHandler, resetPasswordHandler } from './handlers/auth.ts';
 import { listOrgUsersHandler, listAllUsersHandler, assignRoleHandler, removeUserHandler } from './handlers/users.ts';
 import { TagSchema, CreateTagBody, LinkLabelSchema, CreateLinkLabelBody } from './types/tag.ts';
-import { EventSchema, EventViewSchema, CreateEventBody, EditEventBody, FeedEventSchema, EventWithVotesSchema } from './types/event.ts';
+import { EventSchema, EventViewSchema, CreateEventBody, EditEventBody, FeedEventSchema, EventWithVotesSchema, EventReviewItemSchema } from './types/event.ts';
 import { connectDeviceHandler, getCurrentDeviceHandler, listPendingDevicesGlobalHandler, listPendingDevicesOrgHandler, listActiveDevicesOrgHandler, getDeviceHandler, approveDeviceHandler, rejectDeviceHandler } from './handlers/devices.ts';
 import { PublicDeviceSchema, ConnectDeviceBody, ApproveDeviceBody } from './types/device.ts';
 import { heartbeatHandler, postLogHandler, postTelemetryHandler, pullPendingCommandsHandler, ackCommandHandler, completeCommandHandler, getDeviceStatusHandler, getDeviceLogsHandler, getDetailedTelemetryHandler, sendCommandHandler, requestTelemetryHandler, listCommandsHandler, requestUpdateUploadHandler, downloadUpdateBinaryHandler, resendWakeupHandler } from './handlers/telemetry.ts';
@@ -39,6 +39,7 @@ import { PostLogBody, DeviceTelemetrySchema, DeviceLogSchema, HeartbeatSchema } 
 import { CreateCommandBody, CommandSchema, IssuedCommandSchema, WakeupOutcomeSchema, RequestUpdateUploadBody, UpdateUploadGrantSchema } from './types/command.ts';
 import { createTagHandler, listTagsHandler, createLinkLabelHandler, listLinkLabelsHandler } from './handlers/system.ts';
 import { createEventHandler, listEventsHandler, listMyEventsHandler, getEventHandler, deleteEventHandler, updateEventHandler } from './handlers/events.ts';
+import { listEventReviewsHandler, approveEventHandler, rejectEventHandler } from './handlers/event-review.ts';
 import { voteHandler, getVoteStatusHandler } from './handlers/votes.ts';
 import { eventFeedHandler } from './handlers/feed.ts';
 import { ReportSchema, CreateReportBody, AuditEntrySchema } from './types/moderation.ts';
@@ -60,9 +61,9 @@ const docs = openapi({
       { name: 'Auth', description: 'User registration, login, and session' },
       { name: 'Organizations', description: 'Organization CRUD and public event feed' },
       { name: 'Users', description: 'Organization users and role assignment' },
-      { name: 'Events', description: 'Event creation, listing, and soft-delete' },
+      { name: 'Events', description: 'Event creation, editing, listing, and soft-delete' },
       { name: 'Votes', description: 'Votes that weight an event in the kiosk rotation' },
-      { name: 'Moderation', description: 'Reports, hidden events, shadow bans, tag promotion, and the audit trail' },
+      { name: 'Moderation', description: 'Reports, hidden events, Event Review (AI review), shadow bans, tag promotion, and the audit trail' },
       { name: 'Tags', description: 'System-wide Tags and Link Labels' },
       { name: 'Images', description: 'Event banners and Organization logos: upload, Screening Policy, and Image Review' },
       { name: 'Device', description: 'Endpoints called by Puppet from the Device itself (device token)' },
@@ -99,6 +100,7 @@ const IMAGE_ERRORS: Partial<Record<string, { status: number; error: string }>> =
   IMAGE_STORAGE_FAILED: { status: 502, error: 'Image could not be stored; try again' },
   IMAGE_ALREADY_DECIDED: { status: 409, error: 'Image was already decided' },
   IMAGE_NO_LONGER_CURRENT: { status: 409, error: 'Image was replaced or removed by its uploader' },
+  EVENT_ALREADY_DECIDED: { status: 409, error: 'Event is no longer waiting in Event Review' },
   SCREENING_POLICY_INVALID: { status: 400, error: 'Every cut-off must be within 0–1, the lower one not above the upper one' }
 };
 
@@ -642,7 +644,7 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
             detail: {
               tags: ['Organizations'],
               summary: 'Get the weighted event feed shown on kiosks',
-              description: 'Events weighted by Votes and temporal relevance. Hidden events and events by shadow-banned Users are excluded.'
+              description: 'Events weighted by Votes and temporal relevance. Hidden events, events not approved in Event Review, events by shadow-banned Users and events already over (past the end time of their last day, or the end of that day when it has no end time) are excluded.'
             }
           }
         )
@@ -676,6 +678,18 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
             tags: ['Images'],
             summary: 'List Images awaiting Image Review',
             description: "Moderators and Admins of the Organization, or Superadmins. Oldest first. The caller's own Images and Superadmins' Images are left out.",
+            security: asUser
+          }
+        })
+        .get('/:id/event-reviews', async ({ request, params: { id }, io }) => {
+          return await listEventReviewsHandler(request, id, io);
+        }, {
+          params: t.Object({ id: t.String() }),
+          response: t.Array(EventReviewItemSchema),
+          detail: {
+            tags: ['Moderation'],
+            summary: 'List Events waiting in Event Review',
+            description: "Moderators and Admins of the Organization, or Superadmins. Events the AI review (DeepSeek) flagged or could not check, and rejected Events their creator changed. Oldest first; the caller's own Events are left out. Each item carries the AI's findings and a short-lived preview URL of the latest banner.",
             security: asUser
           }
         })
@@ -897,7 +911,7 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
             }, {
               params: t.Object({ id: t.String(), eventId: t.String() }),
               response: EventWithVotesSchema,
-              detail: { tags: ['Events'], summary: 'Get an Event with its Vote count', description: 'Hidden Events and Events by shadow-banned Users answer 404, except to their creator and to Moderators+ of the Organization or Superadmins.', security: asUser }
+              detail: { tags: ['Events'], summary: 'Get an Event with its Vote count', description: 'Hidden Events, Events not approved in Event Review and Events by shadow-banned Users answer 404, except to their creator and to Moderators+ of the Organization or Superadmins. Carries the author (name and email) and the publication date (`createdAt`).', security: asUser }
             })
             .put('/:eventId', async ({ request, params: { id, eventId }, body, io }) => {
               return await updateEventHandler(request, id, eventId, body, io);
@@ -908,7 +922,7 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
               detail: {
                 tags: ['Events'],
                 summary: 'Edit an Event',
-                description: 'Its creator or a Superadmin replaces title, description, location, coordinates (left out = removed), schedule, Tags and links as a whole. Whether it is hidden, its banner, Votes and Reports are kept. 404 for a deleted Event or one of another Organization; 400 for an end time without a start time or a single coordinate; 409 when the Event no longer says `expected`, the content the editor was opened with.',
+                description: 'Its creator or a Superadmin replaces title, description, location, coordinates (left out = removed), schedule, Tags and links as a whole. Whether it is hidden, its banner, Votes and Reports are kept. The new text goes through the AI review: a flag sends the Event to Event Review (`reviewState: in_review`), and a rejected Event always goes back to it. 404 for a deleted Event or one of another Organization; 400 for an end time without a start time or a single coordinate; 409 when the Event no longer says `expected`, the content the editor was opened with.',
                 security: asUser
               }
             })
@@ -981,6 +995,20 @@ export function createServer(io: AppIO, { adapter, appUrl = 'http://localhost:30
               params: t.Object({ id: t.String(), eventId: t.String() }),
               response: EventSchema,
               detail: { tags: ['Moderation'], summary: 'Hide an Event', security: asUser }
+            })
+            .post('/:eventId/approve', async ({ request, params: { id, eventId }, io }) => {
+              return await approveEventHandler(request, id, eventId, io);
+            }, {
+              params: t.Object({ id: t.String(), eventId: t.String() }),
+              response: EventSchema,
+              detail: { tags: ['Moderation'], summary: 'Approve an Event in Event Review', description: 'Moderator+ of the Organization or Superadmin, never the Event\'s creator. The Event becomes public. Audited (approve_event). 409 with code EVENT_ALREADY_DECIDED when it is not In Review.', security: asUser }
+            })
+            .post('/:eventId/reject', async ({ request, params: { id, eventId }, io }) => {
+              return await rejectEventHandler(request, id, eventId, io);
+            }, {
+              params: t.Object({ id: t.String(), eventId: t.String() }),
+              response: EventSchema,
+              detail: { tags: ['Moderation'], summary: 'Reject an Event in Event Review', description: 'Moderator+ of the Organization or Superadmin, never the Event\'s creator. The Event is never shown publicly (its creator still sees it). Audited (reject_event). 409 with code EVENT_ALREADY_DECIDED when it is not In Review.', security: asUser }
             })
             .post('/:eventId/unhide', async ({ request, params: { id, eventId }, io }) => {
               return await unhideEventHandler(request, id, eventId, io);

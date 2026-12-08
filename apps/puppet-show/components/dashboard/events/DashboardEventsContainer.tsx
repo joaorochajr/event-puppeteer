@@ -1,6 +1,6 @@
 /**
  * "Meus Eventos": the logged-in person's events in the managed organization
- * (`GET .../events/mine`, so hidden and past ones too), creating new ones with
+ * (`GET .../events/mine`, so hidden, in review and past ones too), creating new ones with
  * the event editor and deleting with confirmation. "Novo evento" sits in the
  * page header on wide screens and floats at the bottom right on phones.
  *
@@ -26,6 +26,7 @@ import { LoadedQuery } from "@/lib/query/loaded";
 import { feedQuery, ownEventsKey } from "@/lib/query/queries";
 import { useLoaded } from "@/lib/query/useLoaded";
 import { Err, Ok, type Result } from "@/lib/result";
+import type { Event } from "@/lib/api/schemas";
 import { TodayInBrazil } from "@/utils/date";
 import { SelectOrgNotice, useDashboard } from "../DashboardContext";
 import { ToOwnEvent, type OwnEvent } from "./OwnEvents";
@@ -36,7 +37,15 @@ async function LoadOwnEvents(orgId: string): Promise<Result<OwnEvent[], string>>
   const mine = await api.events.mine(orgId);
   if (!mine.ok) return Err(`Não foi possível carregar seus eventos. ${ApiErrorMessage(mine.error)}`);
   const today = TodayInBrazil();
-  return Ok(mine.value.map((event) => ToOwnEvent(event, today)));
+  const now = Date.now();
+  return Ok(mine.value.map((event) => ToOwnEvent(event, today, now)));
+}
+
+/** What to tell after publishing, depending on the AI review's answer. */
+function PublishedNotice(event: Event): string {
+  return event.reviewState === "approved"
+    ? `Evento "${event.title}" publicado.`
+    : `Evento "${event.title}" publicado, mas a análise automática pediu uma revisão: ele aparece no mural depois que a moderação aprovar.`;
 }
 
 /** The person's events in `orgId`, as the page lists them. */
@@ -122,14 +131,14 @@ export function DashboardEventsContainer() {
         <MdAdd aria-hidden className="h-5 w-5" /> Novo evento
       </button>
 
-      <Drawer isOpen={creating} onClose={() => setCreating(false)} title="Novo evento" width="lg">
+      <Drawer isOpen={creating} onClose={() => setCreating(false)} title="Novo evento" width="lg" dismissible={false}>
         <EventFormContainer
           userId={user.id}
           orgId={orgId}
           onCancel={() => setCreating(false)}
           onCreated={(event) => {
             setCreating(false);
-            setNotice(`Evento "${event.title}" publicado.`);
+            setNotice(PublishedNotice(event));
             events.reload();
             eventsChanged(null);
           }}

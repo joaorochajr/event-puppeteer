@@ -18,6 +18,7 @@ const EVENT: FeedEvent = {
   isHidden: false,
   isDeleted: false,
   createdAt: "2026-10-01T00:00:00Z",
+  reviewState: "approved",
   schedule: [
     { eventId: "e1", date: "2026-10-12", startTime: "14:00", endTime: "16:00" },
     { eventId: "e1", date: "2026-10-11" },
@@ -65,4 +66,13 @@ test("ToEventDetail resolves labels and coordinates", () => {
 
 test("ToTvEvent", () => {
   expect(ToTvEvent(EVENT)).toMatchObject({ id: "e1", voteCount: 4, location: "Pátio" });
+});
+
+test("ToEventDetail carries the author and the publication date", () => {
+  const author = { firstName: "Ana", lastName: "Lima", email: "ana@example.org" };
+  const detail = ToEventDetail({ ...EVENT, author, updatedAt: "2026-10-02T00:00:00Z" }, TAGS, LABELS);
+  expect(detail.author).toEqual(author);
+  expect(detail.createdAt).toBe(EVENT.createdAt);
+  expect(detail.updatedAt).toBe("2026-10-02T00:00:00Z");
+  expect(ToEventDetail(EVENT, TAGS, LABELS).author).toBeNull();
 });

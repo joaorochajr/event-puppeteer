@@ -235,7 +235,7 @@ describe("EventToFormData", () => {
   ];
   const EVENT: Event = {
     id: "evt-1", title: "Feira", description: "Exposição de robôs.", location: "Pavilhão", latitude: -12.2, longitude: -38.97,
-    creatorId: "u1", organizationId: "org-1", isHidden: false, isDeleted: false, createdAt: "2026-10-01T00:00:00.000Z",
+    creatorId: "u1", organizationId: "org-1", isHidden: false, isDeleted: false, createdAt: "2026-10-01T00:00:00.000Z", reviewState: "approved",
     schedule: [
       { eventId: "evt-1", date: "2026-10-12", startTime: "09:00", description: "Oficinas" },
       { eventId: "evt-1", date: "2026-10-10" },

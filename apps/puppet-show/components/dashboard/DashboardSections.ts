@@ -4,7 +4,7 @@
  * The rules mirror the API exactly, so the dashboard never offers a page whose
  * requests would be refused:
  * - Meus Eventos: any organization role, and a Superadmin inside an organization.
- * - Denúncias, Imagens em Revisão, Usuários Banidos, Tags Sugeridas: Moderator and above.
+ * - Denúncias, Eventos em Revisão, Imagens em Revisão, Usuários Banidos, Tags Sugeridas: Moderator and above.
  * - Auditoria, Usuários, Dispositivos, Configurações: Admin and above (issue #7).
  * - Organizações, Todos os Usuários, Dispositivos Órfãos, Tags Globais, Links Globais, Imagens
  *   Escalonadas, Política de Triagem: Superadmin in the global context only.
@@ -22,6 +22,7 @@ import type { UserRole } from "@/lib/api/schemas";
 export type DashboardSection =
   | "events"
   | "reports"
+  | "event-reviews"
   | "images"
   | "bans"
   | "tags"
@@ -59,6 +60,7 @@ type SectionDefinition = DashboardSectionInfo & { requires: SectionRequirement }
 const SECTIONS: Record<DashboardSection, SectionDefinition> = {
   "events": { id: "events", label: "Meus Eventos", href: "/dashboard/events", requires: "Member" },
   "reports": { id: "reports", label: "Denúncias", href: "/dashboard/reports", requires: "Moderator" },
+  "event-reviews": { id: "event-reviews", label: "Eventos em Revisão", href: "/dashboard/event-reviews", requires: "Moderator" },
   "images": { id: "images", label: "Imagens em Revisão", href: "/dashboard/images", requires: "Moderator" },
   "bans": { id: "bans", label: "Usuários Banidos", href: "/dashboard/bans", requires: "Moderator" },
   "tags": { id: "tags", label: "Tags Sugeridas", href: "/dashboard/tags", requires: "Moderator" },

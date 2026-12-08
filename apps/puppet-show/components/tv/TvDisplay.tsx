@@ -3,9 +3,11 @@
  *
  * - **Em exibição** (the big tile): one event at a time, in the order of
  *   {@link RotationCycle} (the most relevant events come back between the
- *   others), each for `15 s + 1 s × its likes`. Its banner fills the right
- *   side, fading into a blurred copy behind the text; without a banner the
- *   date is drawn large instead. A bar at the bottom shows the time left.
+ *   others), each for `15 s + 1 s × its likes`. Its banner is shown whole
+ *   (16:9, never cropped) on the right side, over a blurred copy that fills
+ *   the tile; without a banner the date is drawn large instead. Who published
+ *   the event, their email and the publication date close the text. A bar at
+ *   the bottom shows the time left.
  * - **Hoje**: today's events, or the next one when there are none.
  * - The site's QR code and the count of the next seven days.
  * - **Agenda**: the next events in calendar order.
@@ -20,7 +22,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { MdCalendarToday, MdFavorite, MdLocationOn } from "react-icons/md";
+import { MdCalendarToday, MdFavorite, MdLocationOn, MdPerson } from "react-icons/md";
 import { LikesLabel } from "@/components/events/EventParts";
 import { QrCodePanel } from "@/components/qrcode/QrCodePanel";
 import type { SiteQr } from "@/components/qrcode/siteQrCode";
@@ -34,6 +36,7 @@ import {
   ValidWindowIndex, WeekSummary, WindowDurationMs,
 } from "@/domain/tv";
 import { Monogram } from "@/utils/monogram";
+import { DateInBrazil } from "@/utils/date";
 
 /** Branding of the organization shown on top. */
 export type TvBranding = { name: string; logo: ImageView | null };
@@ -106,13 +109,21 @@ function BannerSource(banner: ImageView | null | undefined): string | null {
   return placeholder.ok ? placeholder.value : null;
 }
 
-/** Fades the side picture into the blurred background, in four layers (stronger blur further left). */
-const SIDE_LAYERS: Array<{ blur: number; from: number; to: number; inset: boolean }> = [
-  { blur: 32, from: 0, to: 14, inset: true },
-  { blur: 14, from: 4, to: 22, inset: true },
-  { blur: 5, from: 8, to: 30, inset: true },
-  { blur: 0, from: 12, to: 36, inset: false },
-];
+/**
+ * Room for the banner on wide screens, in design pixels: the tile is 580 tall; the banner
+ * box leaves 44 above and 52 below (the time bar), so it is at most 484 tall and, being
+ * 16:9, at most 860 wide. It starts right of the text column.
+ */
+const BANNER_BOX = { top: 44, bottom: 52, right: 40, left: 556, maxWidth: (484 * 16) / 9 };
+
+/** "Publicado por Ana Lima · ana@… · 28/11/2026", or `null` when the author is unknown. */
+function AuthorLine(event: TvEvent): string | null {
+  if (event.author === undefined || event.author === null) return null;
+  const name = `${event.author.firstName} ${event.author.lastName}`.trim();
+  const parts = [`Publicado por ${name}`, event.author.email];
+  if (event.createdAt !== undefined) parts.push(DateInBrazil(event.createdAt));
+  return parts.join(" · ");
+}
 
 /** The event on screen now. */
 function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today: string; hot: boolean; duration: number; slot: number }) {
@@ -120,6 +131,7 @@ function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today
   const day = FeaturedDay(event.schedule, today);
   const badge = day === null ? null : BadgeParts(day.date);
   const tags = event.tags ?? [];
+  const author = AuthorLine(event);
 
   return (
     <article
@@ -129,22 +141,25 @@ function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today
     >
       {source !== null ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- decorative copies of the signed banner URL */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- decorative copy of the signed banner URL */}
           <img src={source} alt="" aria-hidden className="pointer-events-none absolute left-[-10%] top-[-10%] h-[120%] w-[120%] object-cover" style={{ filter: `blur(${U(64)}) saturate(1.3)`, opacity: "var(--photo-opacity)" }} />
-          <div aria-hidden className="absolute inset-y-0 right-0 left-[30%] overflow-hidden lg:left-[calc(600*var(--u))]">
-            {SIDE_LAYERS.map((layer) => {
-              const mask = `linear-gradient(90deg, transparent ${layer.from}%, #000 ${layer.to}%)`;
-              const style: CSSProperties = {
-                filter: layer.blur === 0 ? undefined : `blur(${U(layer.blur)})`,
-                WebkitMaskImage: mask,
-                maskImage: mask,
-                ...(layer.inset
-                  ? { left: U(-24), top: U(-24), width: `calc(100% + ${U(48)})`, height: `calc(100% + ${U(48)})` }
-                  : { inset: 0, width: "100%", height: "100%" }),
-              };
-              // eslint-disable-next-line @next/next/no-img-element -- decorative layer of the banner
-              return <img key={layer.from} src={source} alt="" className="absolute object-cover" style={style} />;
-            })}
+          {/* The whole banner, never cropped: a 16:9 box as large as the space allows. */}
+          <div
+            className="tv-banner-box relative flex items-center justify-center p-4 pb-0 sm:p-6 sm:pb-0 lg:absolute lg:p-0"
+            style={{
+              "--banner-top": U(BANNER_BOX.top),
+              "--banner-bottom": U(BANNER_BOX.bottom),
+              "--banner-right": U(BANNER_BOX.right),
+              "--banner-left": U(BANNER_BOX.left),
+            } as CSSProperties}
+          >
+            <div
+              className="relative aspect-video w-full overflow-hidden border border-[var(--line-2)] shadow-[0_30px_60px_-30px_rgba(0,0,0,.7)]"
+              style={{ borderRadius: U(20), maxWidth: U(BANNER_BOX.maxWidth) }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- the signed banner URL (or its placeholder) */}
+              <img src={source} alt={`Banner do evento ${event.title}`} className="absolute inset-0 h-full w-full object-contain" />
+            </div>
           </div>
         </>
       ) : badge !== null && (
@@ -154,7 +169,7 @@ function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today
         </div>
       )}
 
-      <div className="relative flex h-full flex-col p-6 lg:absolute lg:bottom-[calc(56*var(--u))] lg:left-[calc(56*var(--u))] lg:top-[calc(48*var(--u))] lg:h-auto lg:w-[calc(520*var(--u))] lg:p-0">
+      <div className="relative flex flex-col p-6 lg:absolute lg:bottom-[calc(56*var(--u))] lg:left-[calc(56*var(--u))] lg:top-[calc(48*var(--u))] lg:h-auto lg:w-[calc(460*var(--u))] lg:p-0">
         <div className="row flex-wrap" style={{ gap: U(10) }}>
           {hot && (
             <span className="row rounded-full bg-accent font-bold text-on-accent" style={{ gap: U(8), padding: `${U(6)} ${U(14)}`, fontSize: U(17) }}>
@@ -168,7 +183,7 @@ function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today
             </span>
           ))}
         </div>
-        <h2 className="line-clamp-2 font-display font-bold" style={{ marginTop: U(18), fontSize: U(58), lineHeight: 1.04, letterSpacing: "-0.02em" }}>
+        <h2 className="line-clamp-2 font-display font-bold" style={{ marginTop: U(18), fontSize: U(52), lineHeight: 1.04, letterSpacing: "-0.02em" }}>
           {event.title}
         </h2>
         {event.description !== undefined && event.description !== "" && (
@@ -189,6 +204,12 @@ function Featured({ event, today, hot, duration, slot }: { event: TvEvent; today
           <MdFavorite aria-hidden className="ink" style={{ width: U(26), height: U(26) }} />
           {LikesLabel(event.voteCount)}
         </p>
+        {author !== null && (
+          <p className="t2 row min-w-0" style={{ marginTop: U(10), gap: U(10), fontSize: U(18) }}>
+            <MdPerson aria-hidden className="ink shrink-0" style={{ width: U(22), height: U(22) }} />
+            <span className="min-w-0 break-words">{author}</span>
+          </p>
+        )}
       </div>
 
       <div aria-hidden className="absolute inset-x-0 bottom-0 bg-foreground/15" style={{ height: U(8) }}>

@@ -43,6 +43,8 @@ export type UserEventListProps = {
 const BADGES: Record<OwnEventStatus, { label: string; className: string }> = {
   active: { label: "Ativo", className: "b-ok" },
   hidden: { label: "Oculto pela moderação", className: "b-bad" },
+  review: { label: "Em revisão pela moderação", className: "b-warn" },
+  rejected: { label: "Recusado pela moderação", className: "b-bad" },
   past: { label: "Encerrado", className: "b-neutral" },
 };
 
@@ -52,6 +54,7 @@ type Filter = "all" | OwnEventStatus;
 const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: "all", label: "Todos" },
   { id: "active", label: "Próximos" },
+  { id: "review", label: "Em revisão" },
   { id: "hidden", label: "Ocultos" },
   { id: "past", label: "Encerrados" },
 ];

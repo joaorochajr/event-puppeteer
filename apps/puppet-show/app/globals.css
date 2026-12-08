@@ -712,6 +712,16 @@
 }
 
 .tv-feature { grid-area: feature; }
+
+/* Box of the featured event's banner: in the flow on small screens, on the right of the tile on wide ones. */
+@media (min-width: 1024px) {
+  .tv-banner-box {
+    top: var(--banner-top);
+    bottom: var(--banner-bottom);
+    right: var(--banner-right);
+    left: var(--banner-left);
+  }
+}
 .tv-today { grid-area: today; }
 .tv-qr { grid-area: qr; }
 .tv-week { grid-area: week; }

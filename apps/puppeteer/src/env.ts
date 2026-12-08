@@ -18,6 +18,13 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().min(1, "Obrigatória: armazenamento de Images (Cloudinary)"),
   CLOUDINARY_API_KEY: z.string().min(1, "Obrigatória: armazenamento de Images (Cloudinary)"),
   CLOUDINARY_API_SECRET: z.string().min(1, "Obrigatória: armazenamento de Images (Cloudinary)"),
+  /**
+   * AI review of Events (text and banner) through DeepSeek. Always required: without it an
+   * Event could not be reviewed, and there is no stand-in. The model must accept images
+   * (`deepseek-flash` does).
+   */
+  DEEPSEEK_API_KEY: z.string().min(1, "Obrigatória: revisão de eventos por IA (DeepSeek)"),
+  DEEPSEEK_MODEL: z.string().min(1).default("deepseek-flash"),
   /** Vercel Blob read-write token: where the update binaries uploaded from the dashboard are stored. Always required. */
   BLOB_READ_WRITE_TOKEN: z.string().min(1, "Obrigatória: armazenamento dos binários de atualização (Vercel Blob)"),
   // Public URL of the frontend: where the verification link lands after confirming

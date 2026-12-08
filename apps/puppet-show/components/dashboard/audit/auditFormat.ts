@@ -27,6 +27,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   approve_image: "Imagem aprovada na revisão",
   reject_image: "Imagem rejeitada na revisão",
   update_screening_policy: "Política de triagem alterada",
+  approve_event: "Evento aprovado na revisão",
+  reject_event: "Evento recusado na revisão",
 };
 
 /** How actions without an actor (the automatic report threshold) are attributed. */

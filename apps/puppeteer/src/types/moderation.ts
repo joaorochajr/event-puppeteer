@@ -35,7 +35,9 @@ export const AuditActionSchema = t.Union([
   t.Literal('change_role'),
   t.Literal('approve_image'),
   t.Literal('reject_image'),
-  t.Literal('update_screening_policy')
+  t.Literal('update_screening_policy'),
+  t.Literal('approve_event'),
+  t.Literal('reject_event')
 ]);
 export type AuditAction = Static<typeof AuditActionSchema>;
 

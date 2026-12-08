@@ -7,6 +7,7 @@ import { prepareImage, MAX_UPLOAD_BYTES, type ImageRefusal } from '../images/pre
 import { verdictFor } from '../images/verdict.ts';
 import { requireAuth, assertCanManageOrg } from './users.ts';
 import { logAudit } from './moderation.ts';
+import { checkContent, recordBannerFinding } from './event-review.ts';
 
 /**
  * Reads the Screening Policy. Superadmin only.
@@ -49,7 +50,10 @@ export async function uploadEventBannerHandler(request: Request, orgId: string, 
   const event = await io.eventRepo.getById(eventId);
   if (!event || event.organizationId !== orgId || event.isDeleted) throw new Error('NOT_FOUND');
   if (event.creatorId !== actor.id) throw new Error('FORBIDDEN');
-  return await uploadImage('event_banner', eventId, orgId, actor.id, file, io);
+  const { view, webp } = await uploadImage('event_banner', eventId, orgId, actor.id, file, io);
+  // The AI review reads the new banner together with the text; a flag sends the Event to Event Review.
+  await recordBannerFinding(eventId, await checkContent(event, webp, io), io);
+  return view;
 }
 
 /**
@@ -63,6 +67,7 @@ export async function removeEventBannerHandler(request: Request, orgId: string, 
   if (!event || event.organizationId !== orgId || event.isDeleted) throw new Error('NOT_FOUND');
   if (event.creatorId !== actor.id) throw new Error('FORBIDDEN');
   await io.imageRepo.detachAll('event_banner', eventId, new Date());
+  await recordBannerFinding(eventId, null, io);
 }
 
 /**
@@ -75,7 +80,7 @@ export async function uploadOrganizationLogoHandler(request: Request, orgId: str
   const actor = await requireAuth(request, io);
   assertCanManageOrg(actor, orgId, 'Admin');
   if (!await io.orgRepo.getById(orgId)) throw new Error('NOT_FOUND');
-  return await uploadImage('organization_logo', orgId, orgId, actor.id, file, io);
+  return (await uploadImage('organization_logo', orgId, orgId, actor.id, file, io)).view;
 }
 
 /**
@@ -121,7 +126,8 @@ const REFUSAL_ERRORS: Record<ImageRefusal, string> = {
 };
 
 /**
- * Prepares, screens and stores an uploaded file as the owner's latest Image.
+ * Prepares, screens and stores an uploaded file as the owner's latest Image. Answers the Image
+ * as its uploader sees it, and its normalized bytes (for the AI review of Event banners).
  *
  * Screening decides the Image's state through the Screening Policy. When Screening cannot
  * conclude (an engine failed, or no Screening Policy is set yet), the Image waits In Review
@@ -131,7 +137,7 @@ const REFUSAL_ERRORS: Record<ImageRefusal, string> = {
  * IMAGE_TOO_SMALL when the file cannot become an Image of `kind` (see `prepareImage`).
  * @throws IMAGE_STORAGE_FAILED when the ImageStore refused the bytes; nothing is recorded then.
  */
-async function uploadImage(kind: ImageKind, ownerId: string, organizationId: string, uploaderId: string, file: Blob, io: AppIO): Promise<ImageView> {
+async function uploadImage(kind: ImageKind, ownerId: string, organizationId: string, uploaderId: string, file: Blob, io: AppIO): Promise<{ view: ImageView; webp: Uint8Array<ArrayBuffer> }> {
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   if (await io.imageRepo.countByUploaderSince(uploaderId, dayAgo) >= DAILY_IMAGE_LIMIT) throw new Error('IMAGE_DAILY_LIMIT');
   if (file.size > MAX_UPLOAD_BYTES) throw new Error(REFUSAL_ERRORS.too_large);
@@ -155,7 +161,7 @@ async function uploadImage(kind: ImageKind, ownerId: string, organizationId: str
   };
   await io.imageRepo.create(image);
   await io.imageRepo.supersedePending(kind, ownerId, id, new Date());
-  return { url: io.imageStore.signedUrl(id), thumbhash: image.thumbhash };
+  return { view: { url: io.imageStore.signedUrl(id), thumbhash: image.thumbhash }, webp: prepared.value.webp };
 }
 
 /**

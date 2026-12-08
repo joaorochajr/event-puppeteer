@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import type { TvEvent } from "@/lib/api/mappers";
 import { Ok } from "@/lib/result";
 import { TvDisplay } from "./TvDisplay";
+import { APPROVED_BANNER } from "@/components/ui/storyImages";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#000"/></svg>';
 
@@ -87,5 +88,22 @@ export const Errors: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole("alert")).toHaveLength(2);
+  },
+};
+
+/** The banner is shown whole (16:9, not cropped), with the author, email and publication date under the text. */
+export const BannerAndAuthor: Story = {
+  args: {
+    events: [{
+      ...Event(1, 2),
+      banner: APPROVED_BANNER,
+      author: { firstName: "Ana", lastName: "Lima", email: "ana.lima@example.org" },
+      createdAt: "2026-10-01T13:25:00.000Z",
+    }],
+  },
+  play: async ({ canvas }) => {
+    const featured = canvas.getByRole("article", { name: "Evento em exibição" });
+    await expect(canvas.getByRole("img", { name: "Banner do evento Evento 1" })).toHaveClass("object-contain");
+    await expect(featured).toHaveTextContent("Publicado por Ana Lima · ana.lima@example.org · 01/10/2026");
   },
 };

@@ -27,6 +27,8 @@ const ACTION_TONES: Record<AuditAction, string> = {
   approve_image: "b-ok",
   reject_image: "b-warn",
   update_screening_policy: "b-info",
+  approve_event: "b-ok",
+  reject_event: "b-warn",
 };
 
 /** A looked-up name, or the reason the lookup failed. */

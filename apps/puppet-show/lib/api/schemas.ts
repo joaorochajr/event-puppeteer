@@ -133,6 +133,17 @@ export type EventTag = z.infer<typeof EventTagSchema>;
 export const EventLinkSchema = z.object({ eventId: z.string(), labelId: z.string(), url: z.string() });
 export type EventLink = z.infer<typeof EventLinkSchema>;
 
+/**
+ * Where an event stands in Event Review: `approved` is public; `in_review` waits for the
+ * moderation (the AI review flagged it or could not check it); `rejected` was refused by a person.
+ */
+export const EventReviewStateSchema = z.enum(["approved", "in_review", "rejected"]);
+export type EventReviewState = z.infer<typeof EventReviewStateSchema>;
+
+/** Who published an event (sent with every event). */
+export const EventAuthorSchema = z.object({ firstName: z.string(), lastName: z.string(), email: z.string() });
+export type EventAuthor = z.infer<typeof EventAuthorSchema>;
+
 export const EventSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -146,7 +157,13 @@ export const EventSchema = z.object({
   organizationId: z.string(),
   isHidden: z.boolean(),
   isDeleted: z.boolean(),
+  /** When the event was published. */
   createdAt: z.string(),
+  /** When its creator last edited it; absent when never edited. */
+  updatedAt: z.string().optional(),
+  reviewState: EventReviewStateSchema,
+  /** Absent only when the author's account no longer exists. */
+  author: EventAuthorSchema.optional(),
   schedule: z.array(DayEntrySchema),
   tags: z.array(EventTagSchema),
   links: z.array(EventLinkSchema),
@@ -217,6 +234,8 @@ export const AuditActionSchema = z.enum([
   "approve_image",
   "reject_image",
   "update_screening_policy",
+  "approve_event",
+  "reject_event",
 ]);
 export type AuditAction = z.infer<typeof AuditActionSchema>;
 
@@ -426,3 +445,26 @@ export type ImageReviewItem = z.infer<typeof ImageReviewItemSchema>;
 
 /** Answer of approving or rejecting an Image. */
 export const ImageDecisionSchema = z.object({ state: z.enum(["approved", "rejected"]) });
+
+/** What the AI review said about one part of an event (its text, or its banner with the text). */
+export const AiFindingSchema = z.object({
+  flagged: z.boolean(),
+  /** The AI could not answer (service down, no credit…): a person must look. */
+  notScreened: z.boolean(),
+  reason: z.string().optional(),
+  categories: z.array(z.string()),
+  checkedAt: z.string(),
+});
+export type AiFinding = z.infer<typeof AiFindingSchema>;
+
+/** An event waiting in Event Review, with what a reviewer needs to judge it. */
+export const EventReviewItemSchema = z.object({
+  event: EventSchema,
+  text: AiFindingSchema.optional(),
+  banner: AiFindingSchema.optional(),
+  /** Short-lived URL of the latest banner, for the reviewer to reveal. */
+  bannerPreviewUrl: z.string().optional(),
+  /** Where the banner stands in Image Review (it has its own queue). */
+  bannerImageState: z.enum(["approved", "in_review", "rejected"]).optional(),
+});
+export type EventReviewItem = z.infer<typeof EventReviewItemSchema>;

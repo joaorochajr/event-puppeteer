@@ -118,3 +118,42 @@ export function FeaturedDay<D extends ScheduleDay>(schedule: readonly D[], today
   const days = SortedDays(schedule);
   return days.length === 0 ? null : days[days.length - 1];
 }
+
+/**
+ * Event times are typed in Brasília time. Brazil has had no daylight saving time since
+ * 2019, so the offset is a fixed UTC−03:00.
+ */
+const BRAZIL_OFFSET = "-03:00";
+
+/** The instant (ms) of `date` at `time` (`HH:MM`) in Brazil, or `null` when either is malformed. */
+function InstantInBrazil(date: string, time: string): number | null {
+  if (DateParts(date) === null || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const ms = Date.parse(`${date}T${time}:00${BRAZIL_OFFSET}`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * When one day of the schedule ends (ms): at its end time (the next day when the end is not
+ * after the start, i.e. past midnight), or at the end of the day when it has no end time.
+ * Same rule as the API, which takes an event off the feed at that moment.
+ */
+export function DayEndsAt(day: ScheduleDay): number | null {
+  if (day.endTime !== undefined) {
+    const end = InstantInBrazil(day.date, day.endTime);
+    if (end === null) return null;
+    const start = day.startTime === undefined ? null : InstantInBrazil(day.date, day.startTime);
+    return start !== null && end <= start ? end + 86_400_000 : end;
+  }
+  const endOfDay = InstantInBrazil(day.date, "23:59");
+  return endOfDay === null ? null : endOfDay + 59_999;
+}
+
+/** Whether every day of the schedule has ended at `nowMs` (an empty schedule counts as ended). */
+export function HasEnded(schedule: readonly ScheduleDay[], nowMs: number): boolean {
+  let latest: number | null = null;
+  for (const day of schedule) {
+    const end = DayEndsAt(day);
+    if (end !== null && (latest === null || end > latest)) latest = end;
+  }
+  return latest === null || latest <= nowMs;
+}

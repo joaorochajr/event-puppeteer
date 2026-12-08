@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import {
   MdBlock, MdDevices, MdEvent, MdHistory, MdLabel, MdLink, MdPeople, MdPublic, MdReport, MdSettings,
-  MdDevicesOther, MdManageAccounts, MdNewLabel, MdImageSearch, MdPolicy, MdPhotoLibrary,
+  MdDevicesOther, MdManageAccounts, MdNewLabel, MdImageSearch, MdPolicy, MdPhotoLibrary, MdFactCheck,
 } from "react-icons/md";
 import type { UserRole } from "@/lib/api/schemas";
 import { ContextSwitcher, type ContextOrganization } from "./ContextSwitcher";
@@ -23,6 +23,7 @@ import { AccessibleSections, SectionForPath, type DashboardSection } from "./Das
 const ICONS: Record<DashboardSection, ReactNode> = {
   "events": <MdEvent aria-hidden className="icon" />,
   "reports": <MdReport aria-hidden className="icon" />,
+  "event-reviews": <MdFactCheck aria-hidden className="icon" />,
   "images": <MdImageSearch aria-hidden className="icon" />,
   "bans": <MdBlock aria-hidden className="icon" />,
   "tags": <MdNewLabel aria-hidden className="icon" />,
@@ -42,7 +43,7 @@ const ICONS: Record<DashboardSection, ReactNode> = {
 /** Heading of the group each section is listed under. */
 const GROUPS: { label: string; ids: DashboardSection[] }[] = [
   { label: "Meu espaço", ids: ["events"] },
-  { label: "Moderação", ids: ["reports", "images", "bans", "tags"] },
+  { label: "Moderação", ids: ["reports", "event-reviews", "images", "bans", "tags"] },
   { label: "Administração", ids: ["audit", "users", "devices", "settings"] },
   { label: "Organizações e totens", ids: ["global-orgs", "global-devices"] },
   { label: "Pessoas", ids: ["global-users"] },

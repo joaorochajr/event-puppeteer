@@ -65,6 +65,7 @@ test('Editing an Event', async (t) => {
     assert.deepEqual(edited.links, []);
     assert.equal(edited.creatorId, event.creatorId);
     assert.equal(edited.createdAt, event.createdAt);
+    assert.ok(edited.updatedAt);
 
     const read = await getEventHandler(as(creator.token), org.id, event.id, io);
     assert.equal(read.title, 'Feira de Robótica');
@@ -130,6 +131,7 @@ test('Editing an Event', async (t) => {
     const { io, event } = await Setup();
     await io.eventRepo.softDelete(event.id);
     const content = { title: 'X', description: 'X', location: 'X', coordinates: null, schedule: [], tags: [], links: [] };
-    assert.deepEqual(await io.eventRepo.replaceContent(event.id, content, content), { ok: false, error: 'not-found' });
+    const edit = { updatedAt: new Date().toISOString(), review: { state: 'approved' as const, text: null, banner: null } };
+    assert.deepEqual(await io.eventRepo.replaceContent(event.id, content, content, edit), { ok: false, error: 'not-found' });
   });
 });

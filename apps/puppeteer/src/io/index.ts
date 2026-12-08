@@ -1,7 +1,7 @@
 import type { Organization } from '../types/organization.ts';
 import type { User, NewUser, UserUpdate, UserAccount, UserRole } from '../types/user.ts';
 import type { Tag, LinkLabel } from '../types/tag.ts';
-import type { Event, EventContent } from '../types/event.ts';
+import type { Event, EventContent, EventReview, AiFinding } from '../types/event.ts';
 import type { Vote } from '../types/vote.ts';
 import type { Heartbeat, DeviceLog, DeviceTelemetry } from '../types/telemetry.ts';
 import type { Command } from '../types/command.ts';
@@ -96,11 +96,18 @@ export interface EventRepository {
   softDeleteByCreator(creatorId: string): Promise<number>;
   update(id: string, updates: Partial<Event>): Promise<Event | null>;
   /**
-   * Replaces what the creator wrote (see {@link EventContent}); the rest of the
-   * Event is kept. Nothing is written, and the error says why, when there is no Event
-   * `id`, it is deleted, or it no longer says `expected`.
+   * Replaces what the creator wrote (see {@link EventContent}), stamps `updatedAt` and
+   * stores the Event Review that follows the edit, all at once (the new content is never
+   * public before its review); the rest of the Event is kept. Nothing is written, and the
+   * error says why, when there is no Event `id`, it is deleted, or it no longer says `expected`.
    */
-  replaceContent(id: string, expected: EventContent, content: EventContent): Promise<Result<Event, ReplaceContentFailure>>;
+  replaceContent(id: string, expected: EventContent, content: EventContent, edit: { updatedAt: string; review: EventReview }): Promise<Result<Event, ReplaceContentFailure>>;
+  /** The Event Review details of an Event, or null for an unknown Event. */
+  getReview(id: string): Promise<EventReview | null>;
+  /** Replaces the Event Review details (and so `reviewState`). */
+  setReview(id: string, review: EventReview): Promise<Event | null>;
+  /** The Organization's not deleted Events waiting in Event Review, oldest first. */
+  listInReview(orgId: string): Promise<Array<{ event: Event; review: EventReview }>>;
 }
 
 export interface VoteRepository {
@@ -270,6 +277,32 @@ export interface ImageStore {
   signedUrl(id: string): string;
 }
 
+/** The text of an Event, as the AI review reads it. */
+export interface ReviewContent {
+  title: string;
+  description: string;
+  location: string;
+  /** What each day of the schedule says, when its organizer described it. */
+  days: Array<{ date: string; description: string }>;
+  /** Every link of the Event, with its label name when known. */
+  links: Array<{ label: string | null; url: string }>;
+  /** Names of the Event's Tags (free-form ones included). */
+  tags: string[];
+}
+
+/** What the AI review answered, before Puppeteer stamps the time. */
+export type ContentFinding = Pick<AiFinding, 'flagged' | 'reason' | 'categories'>;
+
+/**
+ * Reads an Event's text, and optionally its banner, looking for malicious or inappropriate
+ * content (scams, phishing, hate, sexual content, violence…). A failure means the AI review
+ * could not conclude; it is returned, never thrown.
+ */
+export interface ContentReviewer {
+  /** `banner` is the normalized WebP of a newly uploaded banner, to be judged together with the text. */
+  review(content: ReviewContent, banner?: Uint8Array<ArrayBuffer>): Promise<Result<ContentFinding, string>>;
+}
+
 /** Why issuing an upload grant for an update binary failed. */
 export type UpdateBinaryStoreFailure = string;
 
@@ -333,6 +366,7 @@ export interface AppIO {
   emailSender: EmailSender;
   imageScreener: ImageScreener;
   imageStore: ImageStore;
+  contentReviewer: ContentReviewer;
   updateBinaryStore: UpdateBinaryStore;
   wakeupPublisher: WakeupPublisher;
 }
@@ -365,6 +399,7 @@ import { OpenAIImageScreener } from './screening/openai.ts';
 import { CloudinaryImageStore } from './image-store/cloudinary.ts';
 import { MqttWakeupPublisher, WAKEUP_BROKER_URL, WAKEUP_CONNECT_TIMEOUT_MS, WAKEUP_PUBLISH_TIMEOUT_MS, WAKEUP_WARM_UP_RETRY_DELAY_MS, type KeepAlive } from './wakeup/mqtt.ts';
 import { VercelBlobUpdateBinaryStore } from './update-binary-store/vercel-blob.ts';
+import { DeepSeekContentReviewer } from './content-review/deepseek.ts';
 
 /** What the real IO needs from the process it runs in. */
 export interface RealIOOptions {
@@ -429,6 +464,7 @@ export function createRealIO({ keepAlive }: RealIOOptions): AppIO & { close(): P
       apiKey: env.CLOUDINARY_API_KEY,
       apiSecret: env.CLOUDINARY_API_SECRET
     }),
+    contentReviewer: new DeepSeekContentReviewer({ apiKey: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL }),
     updateBinaryStore: new VercelBlobUpdateBinaryStore(env.BLOB_READ_WRITE_TOKEN),
     wakeupPublisher: wakeupPublisher,
     close: async () => {

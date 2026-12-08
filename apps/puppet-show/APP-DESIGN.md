@@ -14,7 +14,7 @@ A deployment serves **one Organization**, chosen with `NEXT_PUBLIC_ORG_ID`: it i
   - Search, and filters: Todos, Mais próximos, Mais curtidos and one pill per official Tag.
   - Event cards with date, time, place, tags and likes. Without a banner a card shows a date tile in the Organization's gradient and the start of the description instead of the photo. A like shows at once and is confirmed by the server; the feed reloads every 5 s while the tab is visible (the API has no push).
   - A QR code to the site.
-- **Event details (`/eventos/[id]`)**: summary, multi-day schedule, map (OpenStreetMap), labeled external links, like, share and report (reason plus optional comment). The author and the Superadmin can edit it (an "Editar evento" button heads the page) and delete it; Moderators and above can hide or unhide it.
+- **Event details (`/eventos/[id]`)**: summary (with the author, their email and when it was published and last edited), multi-day schedule, map (OpenStreetMap), labeled external links, like, share and report (reason plus optional comment). The author and the Superadmin can edit it (an "Editar evento" button heads the page) and delete it; Moderators and above can hide or unhide it.
   - Link preview: title, the Approved banner or, without one, a generated 1200×630 picture from `/eventos/[id]/capa`. Only what the public can see is exposed; anything else answers 404.
 - **Publish an event (`/eventos/novo`)**: the same editor as the dashboard. What was typed is kept as a draft in the browser (one per person and organization) until the event is created; a draft that could not be read, kept or removed shows a notice above the form.
 - **Edit an event (`/eventos/[id]/editar`)**: the same editor, filled with the event, for its author and the Superadmin; also reached from Meus Eventos. Dates the event already had stay valid once past; the banner is changed on the event's page. No draft is kept.
@@ -51,7 +51,7 @@ Each role inherits every section of the one below. The Superadmin has no Organiz
 }}}%%
 flowchart TD
     member["Member<br/>Meus Eventos"]:::core
-    moderator["Moderator<br/>+ Denúncias, Imagens em Revisão,<br/>Usuários Banidos, Tags Sugeridas"]:::shell
+    moderator["Moderator<br/>+ Denúncias, Eventos em Revisão, Imagens em Revisão,<br/>Usuários Banidos, Tags Sugeridas"]:::shell
     admin["Admin<br/>+ Auditoria, Usuários,<br/>Dispositivos, Configurações"]:::store
     superadmin{"Superadmin<br/>picks a context"}:::danger
     organization["Inside an Organization:<br/>every Admin section"]:::store
@@ -74,6 +74,7 @@ flowchart TD
 ### 4.2 Moderator
 
 - **Denúncias (`/dashboard/reports`)**: events reported by users. Actions: hide or unhide.
+- **Eventos em Revisão (`/dashboard/event-reviews`)**: events the AI review (DeepSeek) flagged or could not check, and rejected events their author edited. Each card shows the text, the days, the links as plain text, the author and what the AI said; the banner stays blurred until revealed. Actions: approve (the event goes public) or reject (asks for confirmation; never public, no shadow ban). Nobody sees their own events here.
 - **Imagens em Revisão (`/dashboard/images`)**: banners and logos Screening had doubts about or could not analyse. Pictures stay blurred until revealed; the suspected categories show first. Actions: approve, or reject (shadow-bans the uploader). Nobody sees their own Images here.
 - **Usuários Banidos (`/dashboard/bans`)**: shadow-banned users (the report threshold triggers it automatically). Action: lift the ban.
 - **Tags Sugeridas (`/dashboard/tags`)**: free-form tags submitted by users, to promote to the official set.

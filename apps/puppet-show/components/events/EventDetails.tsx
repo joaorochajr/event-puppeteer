@@ -16,7 +16,8 @@ import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import {
   MdAccessTime, MdCalendarToday, MdDeleteOutline, MdDescription, MdEdit, MdFlag, MdHowToReg, MdLanguage, MdLink,
-  MdLocationOn, MdMap, MdOndemandVideo, MdOpenInNew, MdPeople, MdShare, MdVisibility, MdVisibilityOff,
+  MdLocationOn, MdMap, MdOndemandVideo, MdOpenInNew, MdPeople, MdPerson, MdShare, MdVisibility, MdVisibilityOff,
+  MdHourglassTop, MdBlock,
 } from "react-icons/md";
 import { ErrorAlert, StatusMessage } from "@/components/ui/Feedback";
 import { ImageCropper } from "@/components/ui/ImageCropper";
@@ -27,6 +28,7 @@ import { IsSafeHttpUrl, LinkKindFor, OsmEmbedUrl, OsmPageUrl, type LinkKind } fr
 import { DateBadge as BadgeParts, DaysBetween, FullDate, NextDay, ShortDate, SortedDays, TimeRange } from "@/domain/schedule";
 import type { DetailLink, EventDetail } from "@/lib/api/mappers";
 import { LikeButton, LikesLabel, TagChips } from "./EventParts";
+import { DateTimeInBrazil } from "@/utils/date";
 
 /** Icon per kind of link label. */
 const LINK_ICONS: Record<LinkKind, IconType> = {
@@ -101,7 +103,7 @@ function SummaryRow({ icon: Icon, title, hint }: { icon: IconType; title: string
       </span>
       <div className="column min-w-0">
         <span className="font-semibold break-words">{title}</span>
-        {hint != null && hint !== "" && <span className="t3 text-sm">{hint}</span>}
+        {hint != null && hint !== "" && <span className="t3 text-sm break-words">{hint}</span>}
       </div>
     </div>
   );
@@ -215,6 +217,18 @@ export function EventDetails({
               Editar evento
             </Link>
           )}
+          {event.reviewState === "in_review" && (
+            <p className="notice n-warn">
+              <MdHourglassTop aria-hidden className="mt-px h-[18px] w-[18px] shrink-0" />
+              Em revisão: a análise automática pediu que a moderação confira este evento. Ele só aparece no mural e nos totens depois de aprovado.
+            </p>
+          )}
+          {event.reviewState === "rejected" && (
+            <p className="notice n-bad">
+              <MdBlock aria-hidden className="mt-px h-[18px] w-[18px] shrink-0" />
+              Recusado pela moderação: este evento não aparece no mural nem nos totens. Se você editar o evento, ele volta para a revisão.
+            </p>
+          )}
           {event.isHidden && (
             <p className="notice n-warn">
               <MdVisibilityOff aria-hidden className="mt-px h-[18px] w-[18px] shrink-0" />
@@ -259,6 +273,15 @@ export function EventDetails({
             />
             {start !== null && <SummaryRow icon={MdAccessTime} title={start.title} hint={start.hint} />}
             <SummaryRow icon={MdLocationOn} title={event.location} />
+            <SummaryRow
+              icon={MdPerson}
+              title={event.author === null ? "Autor desconhecido" : `Publicado por ${event.author.firstName} ${event.author.lastName}`.trim()}
+              hint={[
+                event.author === null ? null : event.author.email,
+                `em ${DateTimeInBrazil(event.createdAt)}`,
+                event.updatedAt === null ? null : `editado em ${DateTimeInBrazil(event.updatedAt)}`,
+              ].filter((part) => part !== null).join(" · ")}
+            />
           </div>
 
           {registration !== null && registration.label !== null && (

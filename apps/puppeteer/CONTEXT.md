@@ -11,7 +11,7 @@ The multi-tenancy boundary. Groups users, devices, and events together. Each org
 _Avoid_: Tenant, company, institution
 
 **Event**:
-An institutional occasion (conference, workshop, lecture) created by a user within an organization. Displayed on kiosk devices in rotation weighted by votes and temporal relevance. Its creator and Superadmins may edit what it says, unless someone else edited it since they opened it (everything but the banner, which has its own upload, and whether it is hidden, which belongs to moderation).
+An institutional occasion (conference, workshop, lecture) created by a user within an organization. Displayed on kiosk devices in rotation weighted by votes and temporal relevance. Its creator and Superadmins may edit what it says, unless someone else edited it since they opened it (everything but the banner, which has its own upload, and whether it is hidden, which belongs to moderation). Every edit goes through Event Review again.
 _Avoid_: Activity, session, post
 
 **Device**:
@@ -103,6 +103,10 @@ _Avoid_: Strike, violation
 **Image Review**:
 The human decision on an Image whose Screening ended In Review. Performed by the Organization's Moderators and Admins, or by a Superadmin — never by the Image's uploader. When no other eligible reviewer exists, the Image goes to the Superadmins; if none other than the uploader exists, it stays Pending. Previews are blurred until the reviewer chooses to reveal them. Every decision is recorded in the Audit Trail.
 _Avoid_: Manual moderation, approval queue
+
+**Event Review**:
+The check every Event goes through before it is public. The AI review (DeepSeek) reads its text (day descriptions included) when it is created or edited, and every new banner together with the text. When the AI flags something, or cannot conclude, the Event waits In Review: only its creator and the Organization's Moderators, Admins and Superadmins see it until one of them (never its creator) approves or rejects it. A rejected Event is never public; editing it sends it back to Event Review. Rejecting does not shadow-ban the creator.
+_Avoid_: Content moderation queue, AI filter, approval queue
 
 **Audit Trail**:
 A log of all moderation actions (hide/unhide event, lift shadow ban, etc.) recording who performed the action and when. Exists for accountability and review purposes.

@@ -19,6 +19,7 @@ import { InMemoryImageScreener } from './screening/in-memory.ts';
 import { InMemoryImageStore } from './image-store/in-memory.ts';
 import { InMemoryUpdateBinaryStore } from './update-binary-store/in-memory.ts';
 import { InMemoryWakeupPublisher } from './wakeup/in-memory.ts';
+import { InMemoryContentReviewer } from './content-review/in-memory.ts';
 import type { AppIO } from './index.ts';
 
 /** The IO tests run on, with the test doubles exposed so tests can drive and inspect them. */
@@ -26,6 +27,7 @@ export type InMemoryIO = AppIO & {
   emailSender: InMemoryEmailSender;
   imageScreener: InMemoryImageScreener;
   imageStore: InMemoryImageStore;
+  contentReviewer: InMemoryContentReviewer;
   updateBinaryStore: InMemoryUpdateBinaryStore;
   wakeupPublisher: InMemoryWakeupPublisher;
 };
@@ -51,6 +53,7 @@ export async function createInMemoryIO(): Promise<InMemoryIO> {
     emailSender,
     imageScreener: new InMemoryImageScreener(),
     imageStore: new InMemoryImageStore(),
+    contentReviewer: new InMemoryContentReviewer(),
     updateBinaryStore: new InMemoryUpdateBinaryStore(),
     wakeupPublisher: new InMemoryWakeupPublisher()
   };

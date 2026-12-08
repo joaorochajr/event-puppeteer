@@ -67,6 +67,7 @@ describe("closed sets are the same on both sides", () => {
     ["command types", Front.CommandTypeSchema.options, ApiCommand.CommandTypeSchema],
     ["command statuses", Front.CommandStatusSchema.options, ApiCommand.CommandStatusSchema],
     ["Image kinds", Front.ImageReviewItemSchema.shape.kind.options, ApiImage.ImageKindSchema],
+    ["Event review states", Front.EventReviewStateSchema.options, ApiEvent.EventReviewStateSchema],
   ];
 
   test.each(sets)("%s", (_name, front, api) => {
@@ -86,6 +87,9 @@ describe("every field the copy requires is always sent by the API", () => {
     ["Event (lists)", Front.EventSchema, ApiEvent.EventViewSchema],
     ["Event with votes", Front.EventWithVotesSchema, ApiEvent.EventWithVotesSchema],
     ["Feed event", Front.FeedEventSchema, ApiEvent.FeedEventSchema],
+    ["Event author", Front.EventAuthorSchema, ApiEvent.EventAuthorSchema],
+    ["Event Review item", Front.EventReviewItemSchema, ApiEvent.EventReviewItemSchema],
+    ["AI finding", Front.AiFindingSchema, ApiEvent.AiFindingSchema],
     ["Image view", Front.ImageViewSchema, ApiImage.ImageViewSchema],
     ["Image Review item", Front.ImageReviewItemSchema, ApiImage.ImageReviewItemSchema],
     ["Report", Front.ReportSchema, ApiModeration.ReportSchema],

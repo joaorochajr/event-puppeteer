@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { Event, FeedEvent, ImageView, LinkLabel, Tag } from "./schemas";
+import type { Event, EventAuthor, EventReviewState, FeedEvent, ImageView, LinkLabel, Tag } from "./schemas";
 import type { CardTag, FeedCard } from "@/domain/feed";
 import { ShownVoteFor, type PendingVote } from "@/domain/likes";
 import { SortedDays, type ScheduleDay } from "@/domain/schedule";
@@ -85,6 +85,14 @@ export type EventDetail = {
   /** The banner as this viewer may see it; `null` when the event never had one. */
   banner: ImageView | null;
   isHidden: boolean;
+  /** Where it stands in Event Review (only its creator and the moderation see one not approved). */
+  reviewState: EventReviewState;
+  /** Who published it; `null` when the account no longer exists. */
+  author: EventAuthor | null;
+  /** When it was published (ISO). */
+  createdAt: string;
+  /** When it was last edited (ISO); `null` when never. */
+  updatedAt: string | null;
   schedule: ScheduleDay[];
   tags: CardTag[];
   links: DetailLink[];
@@ -107,6 +115,10 @@ export function ToEventDetail(event: Event, tags: readonly Tag[], labels: readon
     coordinates,
     banner: event.banner === undefined ? null : event.banner,
     isHidden: event.isHidden,
+    reviewState: event.reviewState,
+    author: event.author ?? null,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt ?? null,
     schedule: Schedule(event),
     tags: PublicTags(event, tags),
     links: event.links.map((link) => {
@@ -129,6 +141,10 @@ export type TvEvent = {
   banner?: ImageView | null;
   /** Public tags only. */
   tags?: CardTag[];
+  /** Who published it; absent when unknown. */
+  author?: EventAuthor | null;
+  /** When it was published (ISO); absent when unknown. */
+  createdAt?: string;
 };
 
 /** A feed event as the TV display draws it; `catalog` names its public tags. */
@@ -142,5 +158,7 @@ export function ToTvEvent(event: FeedEvent, catalog: readonly Tag[] = []): TvEve
     description: event.description,
     banner: event.banner ?? null,
     tags: PublicTags(event, catalog),
+    author: event.author ?? null,
+    createdAt: event.createdAt,
   };
 }
